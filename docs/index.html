@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>西安私藏美食地图</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<symbol id="bowl" viewBox="0 0 24 24"><path d="M2 11h20c-1 6-5 9-10 9S3 17 2 11Zm6 10h8M6 7c2-2-2-2 0-5m4 5c2-2-2-2 0-5m3 8 8-8m-4 8 6-4"/></symbol>
+<symbol id="soup" viewBox="0 0 24 24"><path d="M3 12h18v2a7 7 0 0 1-7 7h-4a7 7 0 0 1-7-7ZM1 14h2m18 0h2M4 9c2-5 14-5 16 0ZM10 5V3h4v2"/></symbol>
+<symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></symbol>
+<symbol id="loc" viewBox="0 0 24 24"><path d="m3 10 18-7-7 18-2.6-8.4Z" fill="currentColor"/></symbol>
+<symbol id="sort" viewBox="0 0 24 24"><path d="M3 6h18M3 12h12M3 18h6"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+<symbol id="right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+</svg>
+<header>
+<div class="brand"><span><svg><use href="#bowl"/></svg></span><h1>西安私藏美食地图</h1>
+<button id="share" aria-label="分享地图"><svg viewBox="0 0 24 24"><path d="M8 9H5a1 1 0 0 0-1 1v11h16V10a1 1 0 0 0-1-1h-3M12 15V2M7.7 6.2 12 2l4.3 4.2"/></svg></button></div>
+<label class="search"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input id="query" type="search" placeholder="搜索馆子、地址或推荐菜品" aria-label="搜索馆子、地址或推荐菜品" autocomplete="off" enterkeyhint="search"></label>
+</header>
+<main>
+<section id="scene" aria-label="地图">
+<div id="amap" hidden></div>
+<div id="sketch"><canvas aria-label="西安示意图，非真实地图"></canvas><div id="samples"></div></div>
+<div id="notice">示意图 · 非真实店址</div>
+<div class="controls"><div><button id="plus" aria-label="放大地图">+</button><button id="minus" aria-label="缩小地图">−</button></div><button id="locate" aria-label="我的位置"><svg><use href="#loc"/></svg></button></div>
+</section>
+<nav aria-label="视图"><button id="mapMode" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M2 5 9 3l6 2 7-2v16l-7 2-6-2-7 2ZM9 3v16m6-14v16"/></svg>地图</button><button id="listMode" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M8 5h13M8 12h13M8 19h13M3 5h.1M3 12h.1M3 19h.1" stroke-width="2.3"/></svg>列表</button></nav>
+<section id="sheet" aria-label="馆子清单">
+<div id="collection">
+<div class="sectionHead"><h2 id="heading">私藏馆子</h2><span id="count"></span><button id="near"><svg><use href="#sort"/></svg>距离优先</button></div>
+<div id="rows" aria-live="polite"></div>
+</div>
+<article id="detail" hidden tabindex="-1"></article>
+</section>
+</main>
+<div id="toast" role="status" hidden></div>
+<script src="config.js"></script>
+<script src="sketch.js"></script>
+<script src="app.js"></script>
+</body></html>
