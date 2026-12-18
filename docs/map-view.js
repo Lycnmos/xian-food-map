@@ -1,0 +1,205 @@
+"use strict";
+// GCJ-02 coordinates on AMap's Web Mercator plane, in fractions of one world.
+const MapPlane = {
+  scale: z => 256 * 2 ** z,
+  project(lng, lat) {
+    return {x:(lng+180)/360, y:(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2};
+  },
+  center({x,y}) {
+    return [x*360-180, Math.atan(Math.sinh(Math.PI*(1-2*y)))*180/Math.PI];
+  },
+  at(shop, z) { return {...this.project(shop.longitude,shop.latitude),z}; },
+  fit(points, width, height) {
+    if (!points.length) return {...this.project(108.947,34.26),z:12};
+    if (points.length===1) return this.at(points[0],17);
+    let west=1,east=0,north=1,south=0;
+    for (const shop of points) {
+      const {x,y}=this.at(shop,0);
+      west=Math.min(west,x);east=Math.max(east,x);
+      north=Math.min(north,y);south=Math.max(south,y);
+    }
+    const w=Math.max(width*.72,width-168),h=Math.max(height*.35,height-210);
+    const k=Math.min(w/(east-west),h/(south-north));
+    const z=Math.max(3,Math.min(17,Math.floor(Math.log2(k/256))));
+    return {x:(west+east)/2,y:(north+south)/2,z};
+  },
+  offset(point, camera) {
+    const s=this.scale(camera.z);
+    return [(point.x-camera.x)*s,(point.y-camera.y)*s];
+  },
+  url(camera, satellite) {
+    const [lng,lat]=this.center(camera);
+    const u=new URL('https://www.amap.com/ssr/embed/view');
+    u.search=new URLSearchParams({lng:lng.toFixed(8),lat:lat.toFixed(8),zoom:camera.z,
+      maptype:satellite?'satellite':'roadmap',platform:'pc',src:'xianfoodmap'});
+    return u.href;
+  }
+};
+
+// AMap embeds have no camera event API. One camera drives both the official
+// view and our buttons. Never read the iframe's DOM or copy its map data.
+class FoodMapView {
+  constructor(host) {
+    this.host=host;
+    this.base=host.querySelector('.base');
+    this.pins=host.querySelector('.pins');
+    this.pad=host.querySelector('.pan');
+    this.points=[];
+    this.waiting=null;
+    this.satellite=false;
+    this.fit=true;
+    this.gestures();
+    this.resize=new ResizeObserver(()=>{
+      if(!this.camera || !host.clientWidth || !host.clientHeight)return;
+      if(this.fit)this.move(this.bounds());
+      else this.paint();
+    });
+    this.resize.observe(host);
+  }
+  bounds() { return MapPlane.fit(this.points,this.host.clientWidth,this.host.clientHeight); }
+  draw(points,focus,mode) {
+    this.points=points;
+    this.items=points.map(shop=>({node:marker(shop),point:MapPlane.at(shop,0)}));
+    this.pins.replaceChildren(...this.items.map(o=>o.node));
+    this.pins.classList.toggle('compact',this.host.clientHeight<365);
+    if(mode==='focus' && focus){
+      this.fit=false;
+      this.move(MapPlane.at(focus,20));
+    }else if(mode==='fit'||!this.camera){
+      this.fit=true;this.move(this.bounds());
+    }else this.paint();
+  }
+  // On a large jump wait for the new basemap rather than placing markers on
+  // unrelated streets. Nearby drags transform the live frame and pins together.
+  paint() {
+    const {clientWidth:w,clientHeight:h}=this.host;
+    if(!w || !h)return;
+    const c=this.camera;
+    this.pins.classList.toggle('compact',h<365);
+    if(this.current){
+      const [dx,dy]=MapPlane.offset(this.current.camera,c);
+      const scale=2**(c.z-this.current.camera.z);
+      const close=Math.abs(dx)<w && Math.abs(dy)<h && scale>=.5 && scale<=2;
+      this.current.node.style.visibility=close?'visible':'hidden';
+      this.current.node.style.transform=close&&(Math.abs(dx)+Math.abs(dy)>.01||scale!==1)?'translate('+dx+'px,'+dy+'px) scale('+scale+')':'';
+    }
+    for(const {node,point} of this.items){
+      const [x,y]=MapPlane.offset(point,c),left=w/2+x,top=h/2+y;
+      node.hidden=left<0||left>w||top<0||top>h-20;
+      if(node.hidden)continue;
+      node.style.left=left+'px';node.style.top=top+'px';
+      node.classList.toggle('below',top<(h<365?99:141));
+      const space=node.querySelector('b').offsetWidth/2+6;
+      node.style.setProperty('--shift', (Math.max(space-left,Math.min(0,w-left-space)))+'px');
+    }
+    $('#plus').disabled=c.z>=20;$('#minus').disabled=c.z<=3;
+  }
+  frame(camera) {
+    const src=MapPlane.url(camera,this.satellite);
+    if(this.current?.src===src)return this.current;
+    if(this.waiting?.src===src)return this.waiting;
+    this.waiting?.node.remove();
+    const node=document.createElement('iframe');
+    const entry=this.waiting={src,node,camera,ready:false};
+    node.title='高德地图 · 西安';
+    node.referrerPolicy='strict-origin-when-cross-origin';
+    node.tabIndex=-1;
+    node.onload=()=>{
+      entry.ready=true;
+      if(this.wanted===entry)this.swap(entry);
+    };
+    node.src=src;
+    this.base.append(node);
+    return entry;
+  }
+  swap(entry) {
+    clearTimeout(this.slow);
+    if(this.current!==entry){
+      this.current?.node.remove();
+      this.waiting=null;
+    }
+    this.current=entry;
+    entry.node.classList.add('visible');
+    this.host.removeAttribute('aria-busy');
+    this.paint();
+  }
+  warm(shop){
+    // At most one incoming frame, even when the pointer crosses many rows.
+    if(!this.wanted || this.current!==this.wanted||this.satellite||!this.host.clientWidth)return;
+    this.frame(MapPlane.at(shop,20));
+  }
+  move(camera,delay=0) {
+    clearTimeout(this.pending);clearTimeout(this.slow);
+    this.wanted=null;
+    this.camera=camera;
+    this.paint();
+    const update=()=>{
+      const next=this.wanted=this.frame(camera);
+      if(next.ready)this.swap(next);
+      else{
+        this.host.setAttribute('aria-busy','true');
+        this.slow=setTimeout(()=>toast('底图载入较慢，可先点击店名查看详情'),8000);
+      }
+    };
+    if(delay)this.pending=setTimeout(update,delay);else update();
+  }
+  zoom(step, dx=0, dy=0) {
+    const {x,y,z}=this.camera,n=Math.min(20,Math.max(3,z+step));
+    if(n===z)return;
+    this.fit=false;
+    const d=1/MapPlane.scale(z)-1/MapPlane.scale(n);
+    this.move({x:x+dx*d,y:y+dy*d,z:n},85);
+  }
+  gestures(){
+    const pad=this.pad, touches=new Map();
+    let origin,initial;
+    const sample=()=>{
+      const [a,b=a]=touches.values();
+      return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)};
+    };
+    const begin=()=>{origin=sample();initial=this.camera};
+    pad.onpointerdown=e=>{
+      if(e.button!==0||!this.camera)return;
+      pad.setPointerCapture(e.pointerId);touches.set(e.pointerId,e);begin();
+    };
+    pad.onpointermove=e=>{
+      if(!touches.has(e.pointerId))return;
+      touches.set(e.pointerId,e);
+      const p=sample(),dx=p.x-origin.x,dy=p.y-origin.y;
+      const steps=origin.d&&p.d?Math.round(Math.log2(p.d/origin.d)):0;
+      if(!steps&&Math.hypot(dx,dy)<3)return;
+      const s=MapPlane.scale(initial.z);
+      this.fit=false;
+      clearTimeout(this.pending);this.wanted=null;
+      this.camera={x:initial.x-dx/s,y:Math.max(0,Math.min(1,initial.y-dy/s)),
+        z:Math.max(3,Math.min(20,initial.z+steps))};
+      this.paint();
+    };
+    pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{
+      if(!touches.delete(e.pointerId))return;
+      if(touches.size)begin();
+      else if(initial!==this.camera||!this.wanted)this.move(this.camera);
+    };
+    const zoomAt=(e,step)=>{
+      const r=pad.getBoundingClientRect();
+      this.zoom(step,e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2);
+    };
+    pad.ondblclick=e=>zoomAt(e,1);
+    let last=0;
+    pad.addEventListener('wheel',e=>{
+      if(!this.camera||!e.deltaY)return;
+      e.preventDefault();
+      if(e.timeStamp-last>170){last=e.timeStamp;zoomAt(e,e.deltaY>0?-1:1)}
+    },{passive:false});
+    const layers=this.host.querySelector('.layers');
+    layers.onclick=()=>{
+      this.satellite=!this.satellite;
+      layers.setAttribute('aria-label',this.satellite?'切换到标准地图':'切换到卫星地图');
+      this.move(this.camera);
+    };
+  }
+  destroy(){
+    clearTimeout(this.pending);clearTimeout(this.slow);
+    this.resize.disconnect();this.host.hidden=true;this.host.replaceChildren();
+  }
+}

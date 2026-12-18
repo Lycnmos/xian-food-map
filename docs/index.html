@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <title>西安私藏美食地图</title>
-<link rel="stylesheet" href="style.css?v=20261218">
+<link rel="stylesheet" href="style.css?v=20261218b">
 </head>
 <body>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -26,11 +26,15 @@
 <section id="scene" aria-label="地图">
 <div id="amap" hidden></div>
 <p id="mapStatus" role="status">正在载入门店位置…</p>
-<div id="embedded" hidden></div>
-<div class="controls" hidden><div><button id="plus" aria-label="放大地图">+</button><button id="minus" aria-label="缩小地图">−</button></div><button id="locate" aria-label="我的位置"><svg><use href="#loc"/></svg></button></div>
+<div id="embedded" hidden>
+  <div class="base"></div>
+  <div class="pan"></div>
+  <button class="layers" aria-label="切换到卫星地图"></button>
+  <div class="pins" role="group" aria-label="地图上的馆子"></div>
+</div>
+<div class="controls" hidden><div><button id="plus" aria-label="放大地图">+</button><button id="minus" aria-label="缩小地图">−</button></div><button id="locate" hidden aria-label="我的位置"><svg><use href="#loc"/></svg></button></div>
 </section>
 <nav aria-label="视图"><button id="mapMode" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M2 5 9 3l6 2 7-2v16l-7 2-6-2-7 2ZM9 3v16m6-14v16"/></svg>地图</button><button id="listMode" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M8 5h13M8 12h13M8 19h13M3 5h.1M3 12h.1M3 19h.1" stroke-width="2.3"/></svg>列表</button></nav>
-<a id="overview" hidden target="_blank" rel="noopener noreferrer"><svg><use href="#pin"/></svg><span></span></a>
 <section id="sheet" aria-label="馆子清单">
 <div id="collection">
 <div class="sectionHead"><h2 id="heading">私藏馆子</h2><span id="count"></span><button id="near" hidden><svg><use href="#sort"/></svg>距离优先</button></div>
@@ -41,5 +45,6 @@
 </main>
 <div id="toast" role="status" hidden></div>
 <script src="config.js"></script>
-<script src="app.js?v=20261218"></script>
+<script src="map-view.js?v=20261218b"></script>
+<script src="app.js?v=20261218b"></script>
 </body></html>
