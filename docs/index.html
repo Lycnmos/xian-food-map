@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <title>西安私藏美食地图</title>
-<link rel="stylesheet" href="style.css?v=20261218b">
+<link rel="stylesheet" href="style.css?v=20261218c">
 </head>
 <body>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -14,7 +14,7 @@
 <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></symbol>
 <symbol id="loc" viewBox="0 0 24 24"><path d="m3 10 18-7-7 18-2.6-8.4Z" fill="currentColor"/></symbol>
 <symbol id="sort" viewBox="0 0 24 24"><path d="M3 6h18M3 12h12M3 18h6"/></symbol>
-<symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+<symbol id="close-icon" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
 <symbol id="right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
 </svg>
 <header>
@@ -35,16 +35,16 @@
 <div class="controls" hidden><div><button id="plus" aria-label="放大地图">+</button><button id="minus" aria-label="缩小地图">−</button></div><button id="locate" hidden aria-label="我的位置"><svg><use href="#loc"/></svg></button></div>
 </section>
 <nav aria-label="视图"><button id="mapMode" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M2 5 9 3l6 2 7-2v16l-7 2-6-2-7 2ZM9 3v16m6-14v16"/></svg>地图</button><button id="listMode" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M8 5h13M8 12h13M8 19h13M3 5h.1M3 12h.1M3 19h.1" stroke-width="2.3"/></svg>列表</button></nav>
+<article id="detail" role="dialog" aria-labelledby="detail-name" hidden tabindex="-1"></article>
 <section id="sheet" aria-label="馆子清单">
 <div id="collection">
 <div class="sectionHead"><h2 id="heading">私藏馆子</h2><span id="count"></span><button id="near" hidden><svg><use href="#sort"/></svg>距离优先</button></div>
 <div id="rows" aria-live="polite"></div>
 </div>
-<article id="detail" hidden tabindex="-1"></article>
 </section>
 </main>
 <div id="toast" role="status" hidden></div>
 <script src="config.js"></script>
 <script src="map-view.js?v=20261218b"></script>
-<script src="app.js?v=20261218b"></script>
+<script src="app.js?v=20261218c"></script>
 </body></html>

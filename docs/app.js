@@ -54,6 +54,7 @@ function shopTitle(tag,name){
 }
 function row(r){
   const el=text("button","","row"),food=text("span","","food"+(art(r)==="soup"?" warm":"")), info=text("span","","info");
+  el.setAttribute("data-shop",r.id);
   food.append(icon(art(r)));info.append(shopTitle("strong",r.name),place(r));
   const extra=text("span","","extra");
   if(distance(r))extra.append(text("span",distance(r)));
@@ -80,13 +81,19 @@ function action(title,url,type){
   return e;
 }
 function card(r){
-  const pane=$("#detail"),close=text("button","");close.id="close";close.setAttribute("aria-label","关闭详情");close.append(icon("close"));close.onclick=closeDetail;
+  const pane=$("#detail"),close=text("button","");close.id="close";close.setAttribute("aria-label","关闭详情");close.append(icon("close-icon"));close.onclick=closeDetail;
+  const name=shopTitle("h2",r.name);name.id="detail-name";
   const p=place(r);p.className="place";
-  const facts=(k,v)=>{const el=text("p","","facts");el.append(text("span",k),v);return el};
+  const facts=(k,v,empty=false)=>{
+    const el=text("p","","facts");
+    el.append(text("span",k),text("span",v,empty?"pending":""));
+    return el;
+  };
   const links=text("div","","actions");links.append(action("高德导航",route(r),"loc"),action("大众点评",reviewURL(r.dianping_url),"right"));
-  pane.replaceChildren(close,shopTitle("h2",r.name),p);
-  if(distance(r))pane.append(facts("位置信息",distance(r)));
-  pane.append(facts("推荐菜品",r.dishes.join("、")||"待补充"),facts("个人评价",rank(r)),links);
+  const body=text("div","","card-info");
+  if(distance(r))body.append(facts("位置信息",distance(r)));
+  body.append(facts("推荐菜品",r.dishes.join("、")||"待补充",!r.dishes.length),facts("个人评价",rank(r),!r.rating));
+  pane.replaceChildren(close,name,p,body,links);
   if(!reviewURL(r.dianping_url))pane.append(text("p","点评链接待核实","extra"));
 }
 function marker(r){
@@ -94,6 +101,9 @@ function marker(r){
   const btn=text("button","","marker"+(active?" active":""));
   btn.setAttribute("aria-label","查看"+r.name+"详情");
   btn.setAttribute("aria-pressed",String(active));
+  btn.setAttribute("aria-haspopup","dialog");
+  btn.setAttribute("aria-controls","detail");
+  btn.setAttribute("aria-expanded",String(selected===r));
   const i=text("i","");i.append(icon(art(r)));btn.style.setProperty("--tone",tone(r));
   const short=r.name.split(/[（(]/)[0].replace("·","").replace("觅味馆","").replace("腊牛肉夹馍","");
   const label=active?shopTitle("b",r.name):text("b",short.length>10?short.slice(0,9)+"…":short);
@@ -135,7 +145,7 @@ function render(mode="keep"){
   $("#heading").textContent=$("#query").value?"搜索结果":"私藏馆子";
   $("#count").textContent=results.length+" 家";$("#near").classList.toggle("selected",near);
   $("#near").lastChild.textContent=near?"恢复默认":"距离优先";
-  $("#collection").hidden=!!selected;$("#detail").hidden=!selected;
+  $("#detail").hidden=!selected;
   $("#near").hidden=!map||!results.some(located);
   if(selected)card(selected);
   $("#rows").replaceChildren(...results.map(row));
@@ -160,30 +170,39 @@ function focusOn(shop){
 }
 function openCard(shop){
   const alreadyOpen=!!selected;
-  const center=located(shop)&&!list&&focusShop!==shop;
+  const center=located(shop)&&!list;
   if(center)focusShop=shop;
   selected=shop;
   setURL(shop,!alreadyOpen);
   render(center?"focus":"keep");
-  $("#sheet").scrollTop=0;
+  $("#detail").scrollTop=0;
   $("#detail").focus({preventScroll:true});
 }
+function returnFocus(shop){
+  const pin=!list&&located(shop)&&$(".marker.active:not([hidden])");
+  const target=pin||Array.from(document.querySelectorAll(".row")).find(el=>el.dataset.shop===shop.id);
+  target?.focus({preventScroll:true});
+}
 function closeDetail(){
+  if(!selected)return;
   if(window.history?.state?.detail){history.back();return}
-  selected=null;setURL(null);render();
+  const previous=selected;
+  selected=null;setURL(null);render();returnFocus(previous);
 }
 function readLink(){
   const id=new URLSearchParams(location.search).get("shop");
   return id?all.find(r=>r.id===id)||null:null;
 }
 window.onpopstate=()=>{
+  const previous=selected;
   selected=readLink();
   if(selected){
     if(!match(selected,$("#query").value))$("#query").value="";
     focusShop=located(selected)?selected:null;
   }
   render(selected?"focus":"keep");
-  $("#sheet").scrollTop=0;
+  if(selected)$("#detail").focus({preventScroll:true});
+  else if(previous)returnFocus(previous);
 };
 function resetView(){
   selected=focusShop=null;setURL(null);render("fit");$("#sheet").scrollTop=0;
@@ -195,6 +214,7 @@ function view(isList){
   resetView();
 }
 $("#mapMode").onclick=()=>view(false);$("#listMode").onclick=()=>view(true);
+$(".pan").onclick=closeDetail;
 $("#query").oninput=resetView;
 $("#query").onkeydown=e=>{if(e.key==="Enter")e.target.blur()};
 document.addEventListener("keydown",e=>{
@@ -253,6 +273,7 @@ function startMap(){
       real.on("complete",()=>{
         if(expired||map)return;
         clearTimeout(timeout);map=real;
+        map.on("click",closeDetail);
         embeddedView?.destroy();embeddedView=null;
         $("#embedded").hidden=true;$("#locate").hidden=false;
         $("#plus").disabled=$("#minus").disabled=false;
