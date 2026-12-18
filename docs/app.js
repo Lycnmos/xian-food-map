@@ -26,7 +26,47 @@ const art=r=>r.name.includes("汤")?"soup":"bowl";
 const rank=r=>levels[r.rating]?r.rating+" 星 · "+levels[r.rating][0]:"未评价";
 const tone=r=>levels[r.rating]?.[1]||"#697777";
 let all=[],selected=null,list=false,map=null,marks=[],position=null,me=null,near=false,timer,loading=true,failed=false;
-const sketch=makeSketch($("#sketch"));
+let focusShop=null, frameURL="";
+function placeURL(r,zoom=19){
+  if(!located(r))return "";
+  const u=new URL("https://www.amap.com/ssr/embed/place");
+  const params={lng:r.longitude,lat:r.latitude,name:r.name,address:r.address||"",zoom,platform:"pc",src:"xianfoodmap"};
+  for(const [key,value] of Object.entries(params))u.searchParams.set(key,value);
+  return u.href;
+}
+function overviewURL(rows){
+  const points=rows.filter(located);
+  if(!points.length||points.length>10)return "";
+  const markers=points.map(r=>[r.longitude,r.latitude,encodeURIComponent(r.name.replace(/[,|]/g," "))].join(","));
+  return "https://uri.amap.com/marker?markers="+markers.join("%7C")+"&callnative=0&src=xianfoodmap";
+}
+// The official embed supports one place. Keep an external overview for 2–10 places.
+function showPlace(results){
+  const host=$("#embedded"),status=$("#mapStatus"),link=$("#overview");
+  const points=results.filter(located);
+  focusShop=selected||(points.includes(focusShop)?focusShop:points[0])||null;
+  const src=focusShop?placeURL(focusShop,selected?20:19):"";
+  const multi=points.length>1&&points.length<=10;
+  const href=overviewURL(multi?points:focusShop?[focusShop]:[]);
+  link.hidden=!href;
+  if(href){
+    link.href=href;
+    $("#overview span").textContent=multi?"同图查看 "+points.length+" 家":"在高德打开";
+  }
+  host.hidden=!src;
+  status.hidden=!!src;
+  if(!src)status.textContent=failed?"清单加载失败，请刷新重试":results.length?"门店坐标待核实":"暂无匹配的门店";
+  if(src===frameURL)return;
+  frameURL=src;
+  host.replaceChildren();
+  if(!src)return;
+  const frame=document.createElement("iframe");
+  frame.title="高德地图 · "+focusShop.name;
+  frame.referrerPolicy="strict-origin-when-cross-origin";
+  frame.allowFullscreen=true;
+  frame.src=src;
+  host.append(frame);
+}
 function toast(t){
   clearTimeout(timer);$("#toast").textContent=t;$("#toast").hidden=false;
   timer=setTimeout(()=>$("#toast").hidden=true,3200);
@@ -44,15 +84,23 @@ function distance(r){
 function place(r){
   const a=text("span","","sub");a.append(icon("pin"),r.address||"地址待核实");return a;
 }
+function shopTitle(tag,name){
+  const match=name.match(/[(（][^()（）]+[）)]$/u);
+  if(!match)return text(tag,name);
+  const title=text(tag,name.slice(0,match.index));
+  title.append(text("span",match[0],"branch"));
+  return title;
+}
 function row(r){
   const el=text("button","","row"),food=text("span","","food"+(art(r)==="soup"?" warm":"")), info=text("span","","info");
-  food.append(icon(art(r)));info.append(text("strong",r.name),place(r));
+  food.append(icon(art(r)));info.append(shopTitle("strong",r.name),place(r));
   const extra=text("span","","extra");
   if(distance(r))extra.append(text("span",distance(r)));
   if(r.rating){const s=text("span",r.rating+" 星 · "+levels[r.rating][0].split("，")[0]);s.style.color=tone(r);extra.append(s)}
   else if(list)extra.append(text("span","未评价"));
   if(extra.childNodes.length)info.append(extra);
   if(list&&r.dishes.length)info.append(text("span","推荐菜品　"+r.dishes.join("、"),"extra"));
+  if(!map&&!list&&r===focusShop)el.setAttribute("aria-current","location");
   el.append(food,info,icon("right"));el.onclick=()=>openCard(r);return el;
 }
 function action(title,url,type){
@@ -65,14 +113,14 @@ function card(r){
   const p=place(r);p.className="place";
   const facts=(k,v)=>{const el=text("p","","facts");el.append(text("span",k),v);return el};
   const links=text("div","","actions");links.append(action("高德导航",route(r),"loc"),action("大众点评",reviewURL(r.dianping_url),"right"));
-  pane.replaceChildren(close,text("h2",r.name),p);
+  pane.replaceChildren(close,shopTitle("h2",r.name),p);
   if(distance(r))pane.append(facts("位置信息",distance(r)));
   pane.append(facts("推荐菜品",r.dishes.join("、")||"待补充"),facts("个人评价",rank(r)),links);
   if(!reviewURL(r.dianping_url))pane.append(text("p","点评链接待核实","extra"));
 }
-function marker(r,demo){
+function marker(r){
   const btn=text("button","","marker"+(selected===r?" active":""));
-  btn.setAttribute("aria-label",(demo?"示意标记，":"")+r.name);
+  btn.setAttribute("aria-label",r.name);
   const i=text("i","");i.append(icon(art(r)));btn.style.setProperty("--tone",tone(r));
   const short=r.name.split(/[（(]/)[0].replace("·","").replace("觅味馆","").replace("腊牛肉夹馍","");
   btn.append(text("b",short.length>10?short.slice(0,9)+"…":short),i);
@@ -84,34 +132,34 @@ function render(fit=false){
   $("#count").textContent=results.length+" 家";$("#near").classList.toggle("selected",near);
   $("#near").lastChild.textContent=near?"恢复默认":"距离优先";
   $("#collection").hidden=!!selected;$("#detail").hidden=!selected;
+  if(!map&&!list)showPlace(results);
+  $("#near").hidden=!map||!results.some(located);
   if(selected)card(selected);
   $("#rows").replaceChildren(...results.map(row));
   if(!results.length)$("#rows").append(text("p",failed?"清单加载失败，请刷新重试":loading?"正在加载…":all.length?"没有找到匹配的馆子":"暂未收录馆子","empty"));
-  if(list)return;
-  if(!map){
-    $("#samples").replaceChildren(...results.slice(0,2).map(r=>marker(r,true)));sketch.refresh();return;
-  }
+  if(list||!map)return;
   if(marks.length)map.remove(marks);
-  marks=results.filter(located).map(r=>new AMap.Marker({position:[r.longitude,r.latitude],content:marker(r,false),anchor:"bottom-center",title:r.name,zIndex:r===selected?150:100}));
+  marks=results.filter(located).map(r=>new AMap.Marker({position:[r.longitude,r.latitude],content:marker(r),anchor:"bottom-center",title:r.name,zIndex:r===selected?150:100}));
   if(marks.length)map.add(marks);
-  if(selected&&located(selected))map.setCenter([selected.longitude,selected.latitude]);
+  if(selected&&located(selected))map.setZoomAndCenter(18,[selected.longitude,selected.latitude]);
   else if(fit&&marks.length)map.setFitView(marks,true,[108,65,85,65],16);
 }
 function openCard(r){selected=r;render();$("#sheet").scrollTop=0;if(r)$("#detail").focus({preventScroll:true})}
 function view(isList){
   list=isList;document.body.classList.toggle("list",list);
   $("#mapMode").setAttribute("aria-pressed",String(!list));$("#listMode").setAttribute("aria-pressed",String(list));
-  if(!list){map?.resize();sketch.reset()}
-  selected=null;render(true);$("#sheet").scrollTop=0;
+  if(!list)map?.resize();
+  if(list)selected=null;
+  render(true);$("#sheet").scrollTop=0;
 }
 $("#mapMode").onclick=()=>view(false);$("#listMode").onclick=()=>view(true);
-$("#query").oninput=()=>{selected=null;sketch.reset();render(true);$("#sheet").scrollTop=0};
+$("#query").oninput=()=>{selected=null;render(true);$("#sheet").scrollTop=0};
 $("#query").onkeydown=e=>{if(e.key==="Enter")e.target.blur()};
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&selected)openCard(null)});
-$("#plus").onclick=()=>map?map.zoomIn():sketch.zoom(1.25);
-$("#minus").onclick=()=>map?map.zoomOut():sketch.zoom(.8);
+$("#plus").onclick=()=>map?.zoomIn();
+$("#minus").onclick=()=>map?.zoomOut();
 function locate(sort=false){
-  if(!map)return toast("当前为示意图，接入高德后可使用定位和距离排序");
+  if(!map)return toast("当前地图暂不支持站内定位");
   if(!navigator.geolocation||!window.isSecureContext)return toast("请在支持定位的 HTTPS 浏览器中打开");
   toast("正在获取位置…");
   navigator.geolocation.getCurrentPosition(({coords})=>{
@@ -135,7 +183,7 @@ $("#near").onclick=()=>{
 };
 $("#share").onclick=async()=>{
   if(location.protocol==="file:")return toast("这是离线预览，请直接分享 HTML 文件");
-  const url=location.origin+location.pathname;
+  const url=location.origin+location.pathname+(selected?"?shop="+encodeURIComponent(selected.id):"");
   try{if(navigator.share){await navigator.share({title:document.title,url});return}}catch(e){if(e.name==="AbortError")return}
   try{await navigator.clipboard.writeText(url);toast("地图链接已复制")}catch{prompt("复制地图链接",url)}
 };
@@ -148,7 +196,7 @@ function startMap(){
   let expired=false;
   function fallback(){
     if(expired||map)return;expired=true;$("#amap").hidden=true;
-    toast("高德地图暂不可用，正在显示示意图");
+    toast("已切换到高德单店地图");
   }
   const timeout=setTimeout(fallback,14000);
   script.onerror=fallback;
@@ -159,7 +207,11 @@ function startMap(){
       const real=new AMap.Map("amap",{center:[108.947,34.26],zoom:12,resizeEnable:true,viewMode:"2D"});
       real.on("complete",()=>{
         if(expired||map)return;
-        clearTimeout(timeout);map=real;$("#sketch").hidden=true;$("#notice").hidden=true;render(true);
+        clearTimeout(timeout);map=real;
+        $("#embedded").replaceChildren();$("#embedded").hidden=true;
+        $("#mapStatus").hidden=true;$("#overview").hidden=true;
+        $(".controls").hidden=false;
+        render(true);
       });
     }catch{fallback()}
   };
@@ -171,6 +223,8 @@ async function boot(){
     const raw=embedded?JSON.parse(embedded.textContent):await (await fetch("restaurants.json",{cache:"no-store"})).json();
     if(!Array.isArray(raw)||raw.some(r=>typeof r.name!=="string"||!Array.isArray(r.dishes)||![3,4,5,null].includes(r.rating)))throw Error();
     all=raw;
+    const shop=new URLSearchParams(location.search).get("shop");
+    selected=shop?all.find(r=>r.id===shop)||null:null;
   }catch{failed=true}
   loading=false;render(true);startMap();
 }

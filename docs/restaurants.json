@@ -3,24 +3,24 @@
     "id": "shengji-xian",
     "name": "升记·猪杂粥觅味馆(西安店)",
     "address": "西安市莲湖区夏家什字17号",
-    "longitude": null,
-    "latitude": null,
+    "longitude": 108.931317,
+    "latitude": 34.257507,
     "coordinate_system": "GCJ-02",
     "dishes": [],
     "rating": null,
     "dianping_url": "https://m.dianping.com/shopinfo/G1y7IvAMFdWjgdec",
-    "updated_at": "2026-12-15"
+    "updated_at": "2026-12-18"
   },
   {
     "id": "makui-kangle",
     "name": "马奎肉丸糊辣汤腊牛肉夹馍(康乐路店)",
     "address": "西安市新城区韩森路61号一层北边",
-    "longitude": null,
-    "latitude": null,
+    "longitude": 109.009471,
+    "latitude": 34.259426,
     "coordinate_system": "GCJ-02",
     "dishes": [],
     "rating": null,
     "dianping_url": null,
-    "updated_at": "2026-12-15"
+    "updated_at": "2026-12-18"
   }
 ]
