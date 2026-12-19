@@ -2,7 +2,11 @@
 const $=s=>document.querySelector(s);
 const text=(tag,t,cl="")=>{const e=document.createElement(tag);e.className=cl;e.textContent=t;return e};
 const icon=id=>{const e=document.createElementNS("http://www.w3.org/2000/svg","svg");e.setAttribute("aria-hidden","true");const u=document.createElementNS(e.namespaceURI,"use");u.setAttribute("href","#"+id);e.append(u);return e};
-const levels={5:["私藏必吃，值得专程前往","#c87070"],4:["值得推荐，愿意反复光顾","#ce9055"],3:["顺路可吃，在附近值得选择","#619a7a"]};
+const levels={
+  5:{note:"值得专程前往",color:"#c87070"},
+  4:{label:"值得推荐",note:"愿意反复光顾",color:"#ce9055"},
+  3:{label:"顺路可吃",note:"在附近值得选择",color:"#619a7a"}
+};
 const located=r=>r.coordinate_system==="GCJ-02"&&Number.isFinite(r.longitude)&&Number.isFinite(r.latitude)&&r.longitude>107&&r.longitude<111&&r.latitude>33&&r.latitude<36;
 const norm=t=>t.normalize("NFKC").toLowerCase().replace(/[ ·•()，、]/g,"").replace(/糊辣/g,"胡辣");
 const tagsOf=r=>Array.isArray(r.tags)?r.tags.filter(t=>typeof t==="string"&&t.trim()):[];
@@ -33,8 +37,11 @@ function reviewURL(url){
 }
 const route=r=>located(r)?"https://uri.amap.com/navigation?to="+r.longitude+","+r.latitude+","+encodeURIComponent(r.name)+"&mode=walk&coordinate=gaode&callnative=0&src=xianfoodmap":"";
 const art=r=>r.name.includes("汤")?"soup":"bowl";
-const rank=r=>levels[r.rating]?r.rating+" 星 · "+levels[r.rating][0]:"未评价";
-const tone=r=>levels[r.rating]?.[1]||"#697777";
+function rank(r){
+  const level=levels[r.rating];
+  return level?r.rating+" 星 · "+[level.label,level.note].filter(Boolean).join("，"):"未评价";
+}
+const tone=r=>levels[r.rating]?.color||"#697777";
 let all=[],selected=null,list=false,map=null,marks=[],position=null,me=null,near=false,timer,loading=true,failed=false;
 // The highlighted row and the detail card are deliberately separate states.
 let focusShop=null, embeddedView=null, hoverTimer;
@@ -71,7 +78,9 @@ function row(r,group){
   if(r.rating){
     const stars=text("span","★".repeat(r.rating),"stars");
     stars.style.color=tone(r);stars.setAttribute("role","img");stars.setAttribute("aria-label",r.rating+" 星");
-    extra.append(stars,text("span",levels[r.rating][0].split("，")[0]));
+    extra.append(stars);
+    const label=levels[r.rating].label;
+    if(label)extra.append(text("span",label));
   }
   else if(list)extra.append(text("span","未评价"));
   addTags(extra,r,group);
@@ -167,7 +176,7 @@ function resultRows(results){
   for(const [id,title,items] of [["local",localTag,local],["other","其他馆子",others]]){
     if(!items.length)continue;
     const section=text("section","","shop-group");
-    const head=text("div","","group-head"),label=text("h3",title);
+    const head=text("div","","group-head"),label=text("h2",title);
     label.id="group-"+id;
     section.setAttribute("aria-labelledby",label.id);
     head.append(label,text("span",items.length+" 家"));
@@ -179,8 +188,10 @@ function resultRows(results){
 function render(mode="keep"){
   clearTimeout(hoverTimer);
   const results=shown();
-  $("#heading").textContent=$("#query").value?"搜索结果":"私藏馆子";
-  $("#count").textContent=results.length+" 家";$("#near").classList.toggle("selected",near);
+  const searching=!!$("#query").value.trim();
+  $("#searchSummary").hidden=!searching;
+  $("#count").textContent=searching?results.length+" 家":"";
+  $("#near").classList.toggle("selected",near);
   $("#near").lastChild.textContent=near?"恢复默认":"距离优先";
   $("#detail").hidden=!selected;
   $("#near").hidden=!map||!results.some(located);

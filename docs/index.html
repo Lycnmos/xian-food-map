@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <title>西安私藏美食地图</title>
-<link rel="stylesheet" href="style.css?v=20261219b">
+<link rel="stylesheet" href="style.css?v=20261220a">
 </head>
 <body>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -38,7 +38,10 @@
 <article id="detail" role="dialog" aria-labelledby="detail-name" hidden tabindex="-1"></article>
 <section id="sheet" aria-label="馆子清单">
 <div id="collection">
-<div class="sectionHead"><h2 id="heading">私藏馆子</h2><span id="count"></span><button id="near" hidden><svg><use href="#sort"/></svg>距离优先</button></div>
+<div class="list-tools">
+  <p id="searchSummary" hidden>搜索结果 <span id="count"></span></p>
+  <button id="near" hidden><svg><use href="#sort"/></svg>距离优先</button>
+</div>
 <div id="rows" aria-live="polite"></div>
 </div>
 </section>
@@ -46,5 +49,5 @@
 <div id="toast" role="status" hidden></div>
 <script src="config.js"></script>
 <script src="map-view.js?v=20261218b"></script>
-<script src="app.js?v=20261219b"></script>
+<script src="app.js?v=20261220a"></script>
 </body></html>
