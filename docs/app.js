@@ -43,8 +43,8 @@ function rank(r){
 }
 const tone=r=>levels[r.rating]?.color||"#697777";
 let all=[],selected=null,list=false,map=null,marks=[],position=null,me=null,near=false,timer,loading=true,failed=false;
-// The highlighted row and the detail card are deliberately separate states.
-let focusShop=null, embeddedView=null, hoverTimer;
+// A highlighted pin can stay on the map after its card closes.
+let focusShop=null, embeddedView=null, hoverTimer, returnView=null, sdkCircle=null;
 function toast(t){
   clearTimeout(timer);$("#toast").textContent=t;$("#toast").hidden=false;
   timer=setTimeout(()=>$("#toast").hidden=true,3200);
@@ -91,7 +91,7 @@ function row(r,group){
   }
   if(!list&&r===focusShop)el.setAttribute("aria-current","location");
   el.append(food,info,icon("right"));
-  el.onclick=()=>list||!located(r)?openCard(r):focusOn(r);
+  el.onclick=()=>openCard(r);
   if(!list&&located(r)){
     el.onpointerenter=e=>{
       clearTimeout(hoverTimer);
@@ -139,7 +139,7 @@ function marker(r){
     const shortLabel=text("span",short,"compact-name");
     const fullLabel=text("span","","full-name");
     fullLabel.append(...label.childNodes);
-    label.append(fullLabel,shortLabel,icon("right"));
+    label.append(fullLabel,shortLabel);
   }
   btn.append(label,i);
   btn.onclick=e=>{e.stopPropagation();openCard(r)};
@@ -155,16 +155,27 @@ function drawMap(results,mode){
     $("#embedded").hidden=!points.length;
     if(!points.length)return;
     embeddedView??=new FoodMapView($("#embedded"));
-    embeddedView.draw(points,focusShop,mode);
+    embeddedView.draw(points,focusShop,mode,selected===focusShop && !!selected);
     return;
   }
+  if(sdkCircle){sdkCircle.setMap(null);sdkCircle=null}
   if(marks.length)map.remove(marks);
   marks=points.map(r=>new AMap.Marker({
     position:[r.longitude,r.latitude],content:marker(r),anchor:"bottom-center",title:r.name,
     zIndex:r===focusShop?150:100
   }));
   if(marks.length)map.add(marks);
-  if(mode==="focus"&&focusShop)map.setZoomAndCenter(20,[focusShop.longitude,focusShop.latitude],true);
+  if(selected && located(selected)){
+    sdkCircle=new AMap.Circle({center:[selected.longitude,selected.latitude],radius:MapPlane.radiusM,
+      strokeColor:"#197a67",strokeWeight:1.5,strokeOpacity:.72,fillColor:"#197a67",fillOpacity:.055,bubble:true});
+    sdkCircle.setMap(map);
+  }
+  if(mode==="focus"&&focusShop){
+    const pane=$("#amap");
+    map.resize();
+    const {z}=MapPlane.nearby(focusShop,pane.clientWidth,pane.clientHeight);
+    map.setZoomAndCenter(z,[focusShop.longitude,focusShop.latitude],true);
+  }
   else if(mode==="fit"&&marks.length)map.setFitView(marks,true,[105,75,80,75],17);
 }
 function resultRows(results){
@@ -207,62 +218,67 @@ function setURL(shop,push=false){
   if(!/^https?:$/.test(location.protocol)||!window.history)return;
   const path=pageURL(shop);
   if(location.pathname+location.search===path)return;
-  if(push)history.pushState({detail:true},"",path);
-  else history.replaceState(null,"",path);
+  const state=shop?{detail:push||!!history.state?.detail,returnView}:null;
+  if(push)history.pushState(state,"",path);
+  else history.replaceState(state,"",path);
 }
-function focusOn(shop){
-  focusShop=shop;
-  selected=null;
-  setURL(null);
-  render("focus");
+function setMode(isList){
+  list=isList;document.body.classList.toggle("list",list);
+  $("#mapMode").setAttribute("aria-pressed",String(!list));$("#listMode").setAttribute("aria-pressed",String(list));
+  if(!list)map?.resize();
 }
-function openCard(shop){
-  const alreadyOpen=!!selected;
-  const center=located(shop)&&!list;
-  if(center)focusShop=shop;
+function showCard(shop){
   selected=shop;
-  setURL(shop,!alreadyOpen);
-  render(center?"focus":"keep");
+  focusShop=located(shop)?shop:null;
+  if(focusShop&&list)setMode(false);
+  render(focusShop?"focus":"keep");
   $("#detail").scrollTop=0;
   $("#detail").focus({preventScroll:true});
+}
+function openCard(shop){
+  const push=!selected;
+  if(push)returnView={list,top:$("#sheet").scrollTop,id:shop.id};
+  setURL(shop,push);
+  showCard(shop);
 }
 function returnFocus(shop){
   const pin=!list&&located(shop)&&$(".marker.active:not([hidden])");
   const target=pin||Array.from(document.querySelectorAll(".row")).find(el=>el.dataset.shop===shop.id);
   target?.focus({preventScroll:true});
 }
+function dismissCard(){
+  const previous=selected,origin=returnView;
+  selected=returnView=null;
+  if(origin?.list){focusShop=null;setMode(true)}
+  render();
+  if(origin?.list)$("#sheet").scrollTop=origin.top;
+  if(previous)returnFocus(origin?.list?all.find(r=>r.id===origin.id)||previous:previous);
+}
 function closeDetail(){
   if(!selected)return;
   if(window.history?.state?.detail){history.back();return}
-  const previous=selected;
-  selected=null;setURL(null);render();returnFocus(previous);
+  setURL(null);dismissCard();
 }
 function readLink(){
   const id=new URLSearchParams(location.search).get("shop");
   return id?all.find(r=>r.id===id)||null:null;
 }
 window.onpopstate=()=>{
-  const previous=selected;
-  selected=readLink();
-  if(selected){
-    if(!match(selected,$("#query").value))$("#query").value="";
-    focusShop=located(selected)?selected:null;
-  }
-  render(selected?"focus":"keep");
-  if(selected)$("#detail").focus({preventScroll:true});
-  else if(previous)returnFocus(previous);
+  const shop=readLink();
+  if(!shop){dismissCard();return}
+  returnView=history.state?.returnView||{list,top:$("#sheet").scrollTop,id:shop.id};
+  if(!match(shop,$("#query").value))$("#query").value="";
+  showCard(shop);
 };
 function resetView(){
-  selected=focusShop=null;setURL(null);render("fit");$("#sheet").scrollTop=0;
+  selected=focusShop=returnView=null;setURL(null);render("fit");$("#sheet").scrollTop=0;
 }
 function view(isList){
-  list=isList;document.body.classList.toggle("list",list);
-  $("#mapMode").setAttribute("aria-pressed",String(!list));$("#listMode").setAttribute("aria-pressed",String(list));
-  if(!list)map?.resize();
+  if(isList&&selected&&returnView?.list){closeDetail();return}
+  setMode(isList);
   resetView();
 }
 $("#mapMode").onclick=()=>view(false);$("#listMode").onclick=()=>view(true);
-$(".pan").onclick=closeDetail;
 $("#query").oninput=resetView;
 $("#query").onkeydown=e=>{if(e.key==="Enter")e.target.blur()};
 document.addEventListener("keydown",e=>{
@@ -338,6 +354,7 @@ async function boot(){
     if(!Array.isArray(raw)||raw.some(r=>typeof r.name!=="string"||!Array.isArray(r.dishes)||![3,4,5,null].includes(r.rating)))throw Error();
     all=raw;
     selected=readLink();
+    if(selected)returnView=window.history?.state?.returnView||null;
     focusShop=selected&&located(selected)?selected:null;
   }catch{failed=true}
   loading=false;render(focusShop?"focus":"fit");startMap();

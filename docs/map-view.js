@@ -9,6 +9,16 @@ const MapPlane = {
     return [x*360-180, Math.atan(Math.sinh(Math.PI*(1-2*y)))*180/Math.PI];
   },
   at(shop, z) { return {...this.project(shop.longitude,shop.latitude),z}; },
+  // Distances are ground metres. Leave space for the rim and its label.
+  radiusM: 1000,
+  radiusPixels(lat,z) {
+    return this.radiusM*this.scale(z)/(2*Math.PI*6378137*Math.cos(lat*Math.PI/180));
+  },
+  nearby(shop,width,height) {
+    const room=Math.max(1,Math.min(width-28,height-32)/2);
+    const z=Math.floor(Math.log2(room/this.radiusPixels(shop.latitude,0)));
+    return this.at(shop,Math.max(3,Math.min(20,z)));
+  },
   fit(points, width, height) {
     if (!points.length) return {...this.project(108.947,34.26),z:12};
     if (points.length===1) return this.at(points[0],17);
@@ -48,23 +58,32 @@ class FoodMapView {
     this.waiting=null;
     this.satellite=false;
     this.fit=true;
+    this.framed=null;
+    this.range=document.createElement('div');
+    this.range.className='shop-range';
+    this.range.append(text('span','1 公里'));
     this.gestures();
     this.resize=new ResizeObserver(()=>{
       if(!this.camera || !host.clientWidth || !host.clientHeight)return;
-      if(this.fit)this.move(this.bounds());
+      if(this.framed)this.move(this.around(this.framed));
+      else if(this.fit)this.move(this.bounds());
       else this.paint();
     });
     this.resize.observe(host);
   }
   bounds() { return MapPlane.fit(this.points,this.host.clientWidth,this.host.clientHeight); }
-  draw(points,focus,mode) {
+  around(shop) { return MapPlane.nearby(shop,this.host.clientWidth,this.host.clientHeight); }
+  draw(points,focus,mode,withRange=false) {
     this.points=points;
     this.items=points.map(shop=>({node:marker(shop),point:MapPlane.at(shop,0)}));
+    this.shop=withRange?focus:null;
+    this.pins.classList.toggle('nearby',!!this.shop);
     this.pins.replaceChildren(...this.items.map(o=>o.node));
-    this.pins.classList.toggle('compact',this.host.clientHeight<365);
+    if(this.shop)this.pins.prepend(this.range);
+    else this.framed=null;
     if(mode==='focus' && focus){
-      this.fit=false;
-      this.move(MapPlane.at(focus,20));
+      this.fit=false;this.framed=focus;
+      this.move(this.around(focus));
     }else if(mode==='fit'||!this.camera){
       this.fit=true;this.move(this.bounds());
     }else this.paint();
@@ -76,6 +95,7 @@ class FoodMapView {
     if(!w || !h)return;
     const c=this.camera;
     this.pins.classList.toggle('compact',h<365);
+    this.pins.classList.toggle('tiny',h<235);
     if(this.current){
       const [dx,dy]=MapPlane.offset(this.current.camera,c);
       const scale=2**(c.z-this.current.camera.z);
@@ -83,12 +103,21 @@ class FoodMapView {
       this.current.node.style.visibility=close?'visible':'hidden';
       this.current.node.style.transform=close&&(Math.abs(dx)+Math.abs(dy)>.01||scale!==1)?'translate('+dx+'px,'+dy+'px) scale('+scale+')':'';
     }
+    if(this.shop){
+      const [dx,dy]=MapPlane.offset(MapPlane.at(this.shop,0),c);
+      const diameter=2*MapPlane.radiusPixels(this.shop.latitude,c.z);
+      const css=this.range.style;
+      css.width=css.height=diameter+'px';
+      css.left=w/2+dx+'px';css.top=h/2+dy+'px';
+      this.range.firstChild.hidden=diameter<96;
+      this.range.classList.toggle('inset',diameter>=96 && h-diameter<74);
+    }
     for(const {node,point} of this.items){
       const [x,y]=MapPlane.offset(point,c),left=w/2+x,top=h/2+y;
       node.hidden=left<0||left>w||top<0||top>h-20;
       if(node.hidden)continue;
       node.style.left=left+'px';node.style.top=top+'px';
-      node.classList.toggle('below',top<(h<365?99:141));
+      node.classList.toggle('below',top<(h<235?46:h<365?99:141));
       const space=node.querySelector('b').offsetWidth/2+6;
       node.style.setProperty('--shift', (Math.max(space-left,Math.min(0,w-left-space)))+'px');
     }
@@ -126,7 +155,7 @@ class FoodMapView {
   warm(shop){
     // At most one incoming frame, even when the pointer crosses many rows.
     if(!this.wanted || this.current!==this.wanted||this.satellite||!this.host.clientWidth)return;
-    this.frame(MapPlane.at(shop,20));
+    this.frame(this.around(shop));
   }
   move(camera,delay=0) {
     clearTimeout(this.pending);clearTimeout(this.slow);
@@ -138,7 +167,7 @@ class FoodMapView {
       if(next.ready)this.swap(next);
       else{
         this.host.setAttribute('aria-busy','true');
-        this.slow=setTimeout(()=>toast('底图载入较慢，可先点击店名查看详情'),8000);
+        this.slow=setTimeout(()=>toast('底图载入较慢，门店信息仍可查看'),8000);
       }
     };
     if(delay)this.pending=setTimeout(update,delay);else update();
@@ -146,13 +175,15 @@ class FoodMapView {
   zoom(step, dx=0, dy=0) {
     const {x,y,z}=this.camera,n=Math.min(20,Math.max(3,z+step));
     if(n===z)return;
-    this.fit=false;
+    this.fit=false;this.framed=null;
     const d=1/MapPlane.scale(z)-1/MapPlane.scale(n);
     this.move({x:x+dx*d,y:y+dy*d,z:n},85);
   }
   gestures(){
     const pad=this.pad, touches=new Map();
-    let origin,initial;
+    let origin,initial,dragged=false;
+    // A drag or pinch can also fire a click after release.
+    pad.onclick=()=>{if(!dragged)closeDetail()};
     const sample=()=>{
       const [a,b=a]=touches.values();
       return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)};
@@ -160,6 +191,7 @@ class FoodMapView {
     const begin=()=>{origin=sample();initial=this.camera};
     pad.onpointerdown=e=>{
       if(e.button!==0||!this.camera)return;
+      dragged=touches.size>0;
       pad.setPointerCapture(e.pointerId);touches.set(e.pointerId,e);begin();
     };
     pad.onpointermove=e=>{
@@ -168,8 +200,9 @@ class FoodMapView {
       const p=sample(),dx=p.x-origin.x,dy=p.y-origin.y;
       const steps=origin.d&&p.d?Math.round(Math.log2(p.d/origin.d)):0;
       if(!steps&&Math.hypot(dx,dy)<3)return;
+      dragged=true;
       const s=MapPlane.scale(initial.z);
-      this.fit=false;
+      this.fit=false;this.framed=null;
       clearTimeout(this.pending);this.wanted=null;
       this.camera={x:initial.x-dx/s,y:Math.max(0,Math.min(1,initial.y-dy/s)),
         z:Math.max(3,Math.min(20,initial.z+steps))};

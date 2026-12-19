@@ -90,14 +90,14 @@ nav [aria-pressed=true]{background:var(--green);color:white}
   #detail:not([hidden]){animation:show-card .2s ease-out}
   @keyframes show-card{from{transform:translateY(10px);opacity:0}to{transform:translateY(0);opacity:1}}
 }
-@media(min-width:760px){
-  body:not(.list) #detail:not([hidden])~#sheet{display:block}
-  body:not(.list) #detail{position:absolute;grid-column:2;grid-row:1/3;inset:auto 0 33px;
-    margin:0 auto;width:min(406px,100% - 164px);max-height:calc(50% - 45px)}
+/* Keep the entire visible map above the card, so its centre stays usable. */
+body:not(.list) main:has(#detail:not([hidden])){background:#f0f4f3}
+@media(min-width:760px) and (min-height:561px){
+  body:not(.list) #detail:not([hidden])~#sheet{display:block;grid-row:2/4}
+  body:not(.list) #detail{grid-column:2;grid-row:3;width:min(530px,100% - 24px);max-height:min(44dvh,320px)}
 }
 @media(max-width:759px) and (min-height:491px){
-  body:not(.list) main:has(#detail:not([hidden])){background:#f0f4f3}
-  body:not(.list) #detail{max-height:calc(100% - 174px - env(safe-area-inset-bottom))}
+  body:not(.list) #detail{max-height:calc(100% - 180px - env(safe-area-inset-bottom))}
 }
 @media(max-height:690px),(max-width:365px){
   #detail{padding:13px 15px;border-radius:17px}
@@ -109,18 +109,26 @@ nav [aria-pressed=true]{background:var(--green);color:white}
   #detail{padding:10px 12px}#detail h2{font-size:1rem;padding-right:32px}
   #close{top:5px;right:6px}
   .actions{margin-top:8px}.card-info{padding-top:6px;gap:3px}
-  main:has(#detail:not([hidden])) .pins .active b{display:none}
 }
-@media(min-width:760px) and (max-height:640px){
-  body:not(.list) #detail{max-height:calc(100% - 72px)}
-}
-@media(max-height:530px){
-  body:not(.list) #detail{position:absolute;grid-area:1/1/-1/-1;inset:0;margin:auto;
-    width:min(390px,100% - 24px);height:max-content;max-height:calc(100% - 22px)}
+@media(max-height:490px),(min-width:760px) and (max-height:560px){
+  body:not(.list) #detail{grid-area:2/1/3/2;width:calc(100% - 16px);max-height:calc(100% - 16px);margin:8px auto;align-self:start}
 }
 #toast{position:fixed;z-index:99;bottom:calc(26px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#223932f5;box-shadow:var(--shadow);padding:12px 18px;color:white;border-radius:15px;width:max-content;max-width:90vw;font-size:.9rem;text-align:center;pointer-events:none}
 .empty{text-align:center;padding:24px 0;color:var(--muted)}
 .marker{display:flex;flex-direction:column;gap:6px;pointer-events:auto;align-items:center;filter:drop-shadow(0 2px 4px #223c3633);font-size:14px;white-space:nowrap;touch-action:manipulation;padding-bottom:6px}
+.shop-range{position:absolute;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;
+  border:1.5px solid #197a67b8;background:#197a670c;box-shadow:0 0 0 1px #ffffff60}
+.shop-range span{position:absolute;left:50%;bottom:0;transform:translate(-50%,50%);white-space:nowrap;
+  font-weight:600;font-size:12px;line-height:1.5;color:#156855;padding:1px 8px;border-radius:12px;
+  background:#fffffff5;border:1px solid #94c3b7;box-shadow:0 1px 4px #1c574222}
+.pins.nearby .marker:not(.active){width:34px;height:34px;transform:translate(-50%,-50%);padding:0}
+.pins.nearby .marker:not(.active) b,.pins.nearby .marker:not(.active) svg{display:none}
+.pins.nearby .marker:not(.active) i{width:16px;height:16px;border:2px solid #fff;border-radius:50%;transform:none}
+.shop-range.inset span{bottom:20px}
+.pins.nearby .marker.active{pointer-events:none;gap:7px}
+.pins.nearby .marker.active i,.pins.nearby .marker.active b{pointer-events:auto}
+.pins.nearby .marker.active b{font-size:18px;padding:6px 10px}
+.pins.nearby.tiny .marker.active b{display:none}
 .pins .marker{position:absolute;transform:translate(-50%,-100%)}
 .marker b{background:white;padding:7px 10px;border-radius:10px;font-weight:600;color:#233631;line-height:1.38;transform:translateX(var(--shift,0px))}
 .marker i{display:grid;place-items:center;border:3px solid white;border-radius:50% 50% 50% 5px;background:var(--tone);width:38px;height:38px;transform:rotate(-45deg);color:white}
@@ -129,14 +137,13 @@ nav [aria-pressed=true]{background:var(--green);color:white}
 .marker.active i{box-shadow:0 0 0 5px #177e6738;width:44px;height:44px}
 .marker.active b{font-size:19px;font-weight:680;white-space:normal;max-width:min(310px,78vw);padding:10px 13px;border-radius:14px;color:var(--green);width:max-content;text-align:center}
 .marker .compact-name{display:none}
-.marker.active b svg{display:inline-block;vertical-align:-3px;width:18px;height:18px;margin-left:2px;stroke-width:2.2}
 .marker.below{flex-direction:column-reverse;transform:translate(-50%,-5px);padding:6px 0 0}
 .marker.below i{transform:rotate(135deg)}.marker.below i svg{transform:rotate(-135deg)}
 .marker:hover b{color:var(--green);background:#f6fffc}
 @media(prefers-reduced-motion:no-preference){.marker.active b{animation:emphasize .2s ease-out}@keyframes emphasize{from{scale:.87;opacity:.55}to{scale:1;opacity:1}}}
 @media(max-width:380px){.marker{font-size:13px}.marker b{padding:6px 8px}.marker.active b{font-size:17px}}
 .me{width:20px;height:20px;border:3px solid white;background:#287cec;box-shadow:0 0 0 14px #247ae62b;border-radius:50%}
-@media(min-width:760px){body:not(.list) main{display:grid;grid-template-columns:min(40vw,390px) 1fr;grid-template-rows:66px 1fr;padding:0}
+@media(min-width:760px){body:not(.list) main{display:grid;grid-template-columns:min(40vw,390px) 1fr;grid-template-rows:66px minmax(0,1fr) auto;padding:0}
 body:not(.list) #scene{grid-column:2;grid-row:1/3;border-left:1px solid #edf0ef}
 body:not(.list) #sheet{grid-column:1;grid-row:2;max-height:none}
 body:not(.list) nav{left:16px;top:12px;right:auto;width:calc(min(40vw,390px) - 32px)}
@@ -146,8 +153,8 @@ header{display:flex;align-items:center;gap:30px;padding:16px 25px}.brand{margin:
 
 @media(max-height:620px) and (max-width:759px){body:not(.list) main{padding-top:52px}body:not(.list) #sheet{max-height:39%}#searchSummary{min-height:38px}}
 
-.pins.compact .active .full-name{display:none}
-.pins.compact .active .compact-name{display:inline}
+.pins:is(.nearby,.compact) .active .full-name{display:none}
+.pins:is(.nearby,.compact) .active .compact-name{display:inline}
 .pins.compact .marker.active{gap:5px}
 .pins.compact .marker.active b{padding:6px 10px;font-size:17px}
 .pins.compact .marker.active i{width:36px;height:36px}
