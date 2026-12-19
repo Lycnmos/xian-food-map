@@ -6,10 +6,10 @@
     "longitude": 108.931317,
     "latitude": 34.257507,
     "coordinate_system": "GCJ-02",
-    "dishes": [],
-    "rating": null,
+    "dishes": ["猪杂粥（粥里加油条）", "虾饼", "干蒸沙葱牛肉"],
+    "rating": 5,
     "dianping_url": "https://m.dianping.com/shopinfo/G1y7IvAMFdWjgdec",
-    "updated_at": "2026-12-18"
+    "updated_at": "2026-12-19"
   },
   {
     "id": "makui-kangle",
@@ -18,9 +18,10 @@
     "longitude": 109.009471,
     "latitude": 34.259426,
     "coordinate_system": "GCJ-02",
-    "dishes": [],
-    "rating": null,
+    "dishes": ["肉丸胡辣汤", "腊牛肉夹馍"],
+    "rating": 5,
+    "tags": ["西安特色美食"],
     "dianping_url": null,
-    "updated_at": "2026-12-18"
+    "updated_at": "2026-12-19"
   }
 ]
