@@ -90,7 +90,7 @@ class FoodMapView {
   }
   // On a large jump wait for the new basemap rather than placing markers on
   // unrelated streets. Nearby drags transform the live frame and pins together.
-  paint() {
+  paint(keepFrame=false) {
     const {clientWidth:w,clientHeight:h}=this.host;
     if(!w || !h)return;
     const c=this.camera;
@@ -99,7 +99,7 @@ class FoodMapView {
     if(this.current){
       const [dx,dy]=MapPlane.offset(this.current.camera,c);
       const scale=2**(c.z-this.current.camera.z);
-      const close=Math.abs(dx)<w && Math.abs(dy)<h && scale>=.5 && scale<=2;
+      const close=keepFrame || (Math.abs(dx)<w && Math.abs(dy)<h && scale>=.5 && scale<=2);
       this.current.node.style.visibility=close?'visible':'hidden';
       this.current.node.style.transform=close&&(Math.abs(dx)+Math.abs(dy)>.01||scale!==1)?'translate('+dx+'px,'+dy+'px) scale('+scale+')':'';
     }
@@ -157,11 +157,11 @@ class FoodMapView {
     if(!this.wanted || this.current!==this.wanted||this.satellite||!this.host.clientWidth)return;
     this.frame(this.around(shop));
   }
-  move(camera,delay=0) {
+  move(camera,delay=0,keepFrame=false) {
     clearTimeout(this.pending);clearTimeout(this.slow);
     this.wanted=null;
     this.camera=camera;
-    this.paint();
+    this.paint(keepFrame);
     const update=()=>{
       const next=this.wanted=this.frame(camera);
       if(next.ready)this.swap(next);
@@ -180,50 +180,99 @@ class FoodMapView {
     this.move({x:x+dx*d,y:y+dy*d,z:n},85);
   }
   gestures(){
-    const pad=this.pad, touches=new Map();
-    let origin,initial,dragged=false;
-    // A drag or pinch can also fire a click after release.
-    pad.onclick=()=>{if(!dragged)closeDetail()};
-    const sample=()=>{
-      const [a,b=a]=touches.values();
-      return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)};
+    // The first finger can land on a marker and the second on the map.
+    const pad=this.pad, surface=this.host.parentElement, pointers=new Map();
+    this.listeners=new AbortController();
+    const listen=(name,fn)=>surface.addEventListener(name,fn,
+      {capture:true,passive:false,signal:this.listeners.signal});
+    let origin,initial,latest,rect,dragged=false,dirty=false,usingTouch=false;
+    const sample=([a,b=a])=>({
+      x:(a.clientX+b.clientX-rect.left-rect.right)/2,
+      y:(a.clientY+b.clientY-rect.top-rect.bottom)/2,
+      d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)
+    });
+    // Keep the geographic point under the moving midpoint of the fingers.
+    const cameraAt=(p,z)=>{
+      const start=MapPlane.scale(initial.z),end=MapPlane.scale(z);
+      return {x:initial.x+origin.x/start-p.x/end,
+        y:Math.max(0,Math.min(1,initial.y+origin.y/start-p.y/end)),z};
     };
-    const begin=()=>{origin=sample();initial=this.camera};
-    pad.onpointerdown=e=>{
-      if(e.button!==0||!this.camera)return;
-      dragged=touches.size>0;
-      pad.setPointerCapture(e.pointerId);touches.set(e.pointerId,e);begin();
+    const contacts=points=>{
+      if(!origin)dragged=false;
+      if(latest && origin.d){
+        // The embedded map loads integer zoom levels. Ignore small changes in grip.
+        const delta=this.camera.z-initial.z;
+        const step=Math.abs(delta)<.2?0:Math.sign(delta)*Math.max(1,Math.round(Math.abs(delta)));
+        this.camera=cameraAt(latest,initial.z+step);
+        this.paint(true);
+      }
+      latest=null;
+      if(points.length){
+        rect=pad.getBoundingClientRect();
+        origin=sample(points);initial=this.camera;
+        if(points.length>1)dragged=true;
+      }else{
+        origin=null;
+        if(dirty){dirty=false;this.move(this.camera,0,true)}
+      }
     };
-    pad.onpointermove=e=>{
-      if(!touches.has(e.pointerId))return;
-      touches.set(e.pointerId,e);
-      const p=sample(),dx=p.x-origin.x,dy=p.y-origin.y;
-      const steps=origin.d&&p.d?Math.round(Math.log2(p.d/origin.d)):0;
-      if(!steps&&Math.hypot(dx,dy)<3)return;
-      dragged=true;
-      const s=MapPlane.scale(initial.z);
-      this.fit=false;this.framed=null;
-      clearTimeout(this.pending);this.wanted=null;
-      this.camera={x:initial.x-dx/s,y:Math.max(0,Math.min(1,initial.y-dy/s)),
-        z:Math.max(3,Math.min(20,initial.z+steps))};
-      this.paint();
+    const track=points=>{
+      if(!origin||!points.length)return;
+      const p=sample(points);
+      if(!latest && Math.hypot(p.x-origin.x,p.y-origin.y)<4 && Math.abs(p.d-origin.d)<4)return;
+      const change=origin.d && p.d?Math.log2(p.d/origin.d):0;
+      this.camera=cameraAt(p,Math.max(3,Math.min(20,initial.z+change)));
+      if(!dirty){
+        this.fit=false;this.framed=null;
+        clearTimeout(this.pending);clearTimeout(this.slow);this.wanted=null;
+      }
+      latest=p;dragged=dirty=true;
+      this.paint(true);
     };
-    pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{
-      if(!touches.delete(e.pointerId))return;
-      if(touches.size)begin();
-      else if(initial!==this.camera||!this.wanted)this.move(this.camera);
+    // Prefer the browser's complete list of touches. Only cancel map gestures.
+    const touch=e=>{
+      if(!this.camera)return;
+      const points=Array.from(e.touches).filter(t=>surface.contains(t.target));
+      usingTouch=points.length>0;
+      if(e.type==='touchstart')pointers.clear();
+      if(e.type==='touchmove')track(points);
+      else contacts(points);
+      if(dragged && e.cancelable)e.preventDefault();
     };
+    for(const name of ['touchstart','touchmove','touchend','touchcancel'])listen(name,touch);
+    for(const name of ['gesturestart','gesturechange'])listen(name,e=>{
+      if(e.cancelable)e.preventDefault();
+    });
+    // Keep mouse, pen and pointer-only devices working without handling a touch twice.
+    listen('pointerdown',e=>{
+      if(!this.camera||e.button!==0||usingTouch)return;
+      if(e.pointerType==='mouse'&&e.target!==pad){dragged=false;return}
+      if(e.target===pad && e.isTrusted)pad.setPointerCapture(e.pointerId);
+      pointers.set(e.pointerId,e);contacts([...pointers.values()]);
+    });
+    listen('pointermove',e=>{
+      if(!pointers.has(e.pointerId))return;
+      pointers.set(e.pointerId,e);track([...pointers.values()]);
+    });
+    const release=e=>{
+      if(pointers.delete(e.pointerId))contacts([...pointers.values()]);
+    };
+    for(const name of ['pointerup','pointercancel','lostpointercapture'])listen(name,release);
+    listen('click',e=>{
+      if(dragged && e.detail){e.preventDefault();e.stopPropagation()}
+    });
+    pad.onclick=closeDetail;
     const zoomAt=(e,step)=>{
       const r=pad.getBoundingClientRect();
       this.zoom(step,e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2);
     };
     pad.ondblclick=e=>zoomAt(e,1);
     let last=0;
-    pad.addEventListener('wheel',e=>{
+    listen('wheel',e=>{
       if(!this.camera||!e.deltaY)return;
       e.preventDefault();
       if(e.timeStamp-last>170){last=e.timeStamp;zoomAt(e,e.deltaY>0?-1:1)}
-    },{passive:false});
+    });
     const layers=this.host.querySelector('.layers');
     layers.onclick=()=>{
       this.satellite=!this.satellite;
@@ -232,6 +281,7 @@ class FoodMapView {
     };
   }
   destroy(){
+    this.listeners.abort();
     clearTimeout(this.pending);clearTimeout(this.slow);
     this.resize.disconnect();this.host.hidden=true;this.host.replaceChildren();
   }
