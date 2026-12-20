@@ -34,7 +34,7 @@
     "dishes": ["肉夹馍（推荐肥瘦）", "米皮（辣子油好吃）"],
     "rating": 5,
     "tags": ["西安特色美食"],
-    "dianping_url": null,
+    "dianping_url": "https://www.dianping.com/shop/G6cDbs2Nh0prCjmA",
     "updated_at": "2026-12-20"
   },
   {
@@ -60,7 +60,7 @@
     "dishes": ["牛羊肉泡馍"],
     "rating": 4,
     "tags": ["西安特色美食"],
-    "dianping_url": null,
+    "dianping_url": "https://www.dianping.com/shop/G5t6Bcio5zpJCCrl",
     "updated_at": "2026-12-20"
   },
   {
@@ -85,7 +85,7 @@
     "dishes": ["粉蒸肉（建议加点肥油，一定要在店里吃）"],
     "rating": 5,
     "tags": ["西安特色美食"],
-    "dianping_url": null,
+    "dianping_url": "https://www.dianping.com/shop/G2HiTZbnwWu4Tieo",
     "updated_at": "2026-12-20"
   },
   {
@@ -98,7 +98,7 @@
     "dishes": ["特色两搅小炒"],
     "rating": 5,
     "tags": ["西安特色美食"],
-    "dianping_url": null,
+    "dianping_url": "https://www.dianping.com/shop/H8l6hvAOjSg1dGSb",
     "updated_at": "2026-12-20"
   },
   {
@@ -111,7 +111,7 @@
     "dishes": ["葫芦头泡馍", "莲菜炒肉泡馍"],
     "rating": 5,
     "tags": ["西安特色美食"],
-    "dianping_url": null,
+    "dianping_url": "https://www.dianping.com/shop/G26xKccVL4m9rBz3",
     "updated_at": "2026-12-20"
   },
   {
@@ -123,7 +123,7 @@
     "coordinate_system": "GCJ-02",
     "dishes": ["肥牛丸子砂锅"],
     "rating": 5,
-    "dianping_url": null,
+    "dianping_url": "https://www.dianping.com/shop/HaB0zALW11jkXqdk",
     "updated_at": "2026-12-20"
   }
 ]
