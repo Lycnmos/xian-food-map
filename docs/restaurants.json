@@ -47,7 +47,7 @@
     "dishes": ["牛肉泡馍", "羊肉泡馍"],
     "rating": 5,
     "tags": ["西安特色美食"],
-    "dianping_url": null,
+    "dianping_url": "https://www.dianping.com/shop/1960252",
     "updated_at": "2026-12-20"
   },
   {
@@ -72,7 +72,7 @@
     "coordinate_system": "GCJ-02",
     "dishes": [],
     "rating": 5,
-    "dianping_url": null,
+    "dianping_url": "https://www.dianping.com/shop/G2TQu9q1ko7sRig9",
     "updated_at": "2026-12-20"
   },
   {
