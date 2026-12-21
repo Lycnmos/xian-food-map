@@ -19,6 +19,17 @@ const MapPlane = {
     const z=Math.floor(Math.log2(room/this.radiusPixels(shop.latitude,0)));
     return this.at(shop,Math.max(3,Math.min(20,z)));
   },
+  // Give AMap a coarse viewport centre (~0.5 km grid). Keep the actual
+  // position for the dot and straight-line distances in this page only.
+  localView(position,points,width,height){
+    const center=this.project(...position.map(v=>Math.round(v*200)/200));
+    const gap=p=>Math.max(Math.abs(center.x-p.x)/Math.max(24,width/2-62),
+      Math.abs(center.y-p.y)/Math.max(24,height/2-65));
+    const closest=closestTo(position,points);
+    const space=Math.max(gap(this.project(...position)),closest?gap(this.at(closest,0)):0);
+    const z=Math.max(3,Math.min(14,Math.floor(Math.log2(1/(256*space)))));
+    return {...center,z};
+  },
   fit(points, width, height) {
     if (!points.length) return {...this.project(108.947,34.26),z:12};
     if (points.length===1) return this.at(points[0],17);
@@ -59,6 +70,9 @@ class FoodMapView {
     this.satellite=false;
     this.fit=true;
     this.framed=null;
+    this.dot=text('div','','me');
+    this.dot.setAttribute('role','img');
+    this.dot.setAttribute('aria-label','我的位置');
     this.range=document.createElement('div');
     this.range.className='shop-range';
     this.range.append(text('span','1 公里'));
@@ -66,6 +80,7 @@ class FoodMapView {
     this.resize=new ResizeObserver(()=>{
       if(!this.camera || !host.clientWidth || !host.clientHeight)return;
       if(this.framed)this.move(this.around(this.framed));
+      else if(this.userView)this.move(this.localView());
       else if(this.fit)this.move(this.bounds());
       else this.paint();
     });
@@ -73,15 +88,23 @@ class FoodMapView {
   }
   bounds() { return MapPlane.fit(this.points,this.host.clientWidth,this.host.clientHeight); }
   around(shop) { return MapPlane.nearby(shop,this.host.clientWidth,this.host.clientHeight); }
-  draw(points,focus,mode,withRange=false) {
+  localView() { return MapPlane.localView(this.position,this.points,this.host.clientWidth,this.host.clientHeight); }
+  draw(points,focus,mode,withRange=false,position=null) {
+    this.position=position;
+    this.here=position?MapPlane.project(...position):null;
+    if(mode!=='keep'||!this.here)this.userView=false;
     this.points=points;
     this.items=points.map(shop=>({node:marker(shop),point:MapPlane.at(shop,0)}));
     this.shop=withRange?focus:null;
     this.pins.classList.toggle('nearby',!!this.shop);
     this.pins.replaceChildren(...this.items.map(o=>o.node));
+    if(this.here)this.pins.append(this.dot);
     if(this.shop)this.pins.prepend(this.range);
     else this.framed=null;
-    if(mode==='focus' && focus){
+    if(mode==='locate' && this.here){
+      this.fit=false;this.framed=null;this.userView=true;
+      this.move(this.localView());
+    }else if(mode==='focus' && focus){
       this.fit=false;this.framed=focus;
       this.move(this.around(focus));
     }else if(mode==='fit'||!this.camera){
@@ -102,6 +125,11 @@ class FoodMapView {
       const close=keepFrame || (Math.abs(dx)<w && Math.abs(dy)<h && scale>=.5 && scale<=2);
       this.current.node.style.visibility=close?'visible':'hidden';
       this.current.node.style.transform=close&&(Math.abs(dx)+Math.abs(dy)>.01||scale!==1)?'translate('+dx+'px,'+dy+'px) scale('+scale+')':'';
+    }
+    if(this.here){
+      const [dx,dy]=MapPlane.offset(this.here,c);
+      this.dot.hidden=Math.abs(dx)>w/2||Math.abs(dy)>h/2;
+      this.dot.style.left=w/2+dx+'px';this.dot.style.top=h/2+dy+'px';
     }
     if(this.shop){
       const [dx,dy]=MapPlane.offset(MapPlane.at(this.shop,0),c);
@@ -175,7 +203,7 @@ class FoodMapView {
   zoom(step, dx=0, dy=0) {
     const {x,y,z}=this.camera,n=Math.min(20,Math.max(3,z+step));
     if(n===z)return;
-    this.fit=false;this.framed=null;
+    this.fit=false;this.framed=null;this.userView=false;
     const d=1/MapPlane.scale(z)-1/MapPlane.scale(n);
     this.move({x:x+dx*d,y:y+dy*d,z:n},85);
   }
@@ -223,7 +251,7 @@ class FoodMapView {
       const change=origin.d && p.d?Math.log2(p.d/origin.d):0;
       this.camera=cameraAt(p,Math.max(3,Math.min(20,initial.z+change)));
       if(!dirty){
-        this.fit=false;this.framed=null;
+        this.fit=false;this.framed=null;this.userView=false;
         clearTimeout(this.pending);clearTimeout(this.slow);this.wanted=null;
       }
       latest=p;dragged=dirty=true;
@@ -286,3 +314,86 @@ class FoodMapView {
     this.resize.disconnect();this.host.hidden=true;this.host.replaceChildren();
   }
 }
+
+// Forward GPS coordinate conversion for the embedded AMap view.
+// Adapted from gcoord, src/crs/GCJ02.ts at 08dd5ab577009c02b134b7b8e5722872741f87f2
+// https://github.com/hujiulong/gcoord
+/*
+MIT License
+
+Copyright (c) 2018-present, Jiulong Hu
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+const gpsToMap = (() => {
+  const { sin, cos, sqrt, abs, PI } = Math;
+
+  const a = 6378245;
+  const ee = 0.006693421622965823;
+
+  // roughly check whether coordinates are in China.
+  function isInChinaBbox(lon, lat) {
+    return lon >= 72.004 && lon <= 137.8347 && lat >= 0.8293 && lat <= 55.8271;
+  }
+
+  function transformLat(x, y) {
+    let ret =
+      -100 + 2 * x + 3 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * sqrt(abs(x));
+    ret += ((20 * sin(6 * x * PI) + 20 * sin(2 * x * PI)) * 2) / 3;
+    ret += ((20 * sin(y * PI) + 40 * sin((y / 3) * PI)) * 2) / 3;
+    ret += ((160 * sin((y / 12) * PI) + 320 * sin((y * PI) / 30)) * 2) / 3;
+    return ret;
+  }
+
+  function transformLon(x, y) {
+    let ret = 300 + x + 2 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * sqrt(abs(x));
+    ret += ((20 * sin(6 * x * PI) + 20 * sin(2 * x * PI)) * 2) / 3;
+    ret += ((20 * sin(x * PI) + 40 * sin((x / 3) * PI)) * 2) / 3;
+    ret += ((150 * sin((x / 12) * PI) + 300 * sin((x / 30) * PI)) * 2) / 3;
+    return ret;
+  }
+
+  function delta(lon, lat) {
+    let dLon = transformLon(lon - 105, lat - 35);
+    let dLat = transformLat(lon - 105, lat - 35);
+
+    const radLat = (lat / 180) * PI;
+    let magic = sin(radLat);
+
+    magic = 1 - ee * magic * magic;
+
+    const sqrtMagic = sqrt(magic);
+    dLon = (dLon * 180) / ((a / sqrtMagic) * cos(radLat) * PI);
+    dLat = (dLat * 180) / (((a * (1 - ee)) / (magic * sqrtMagic)) * PI);
+
+    return [dLon, dLat];
+  }
+
+  function WGS84ToGCJ02(coord) {
+    const [lon, lat] = coord;
+
+    if (!isInChinaBbox(lon, lat)) return [lon, lat];
+
+    const d = delta(lon, lat);
+
+    return [lon + d[0], lat + d[1]];
+  }
+
+  return WGS84ToGCJ02;
+})();

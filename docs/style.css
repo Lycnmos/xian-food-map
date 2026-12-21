@@ -45,12 +45,27 @@ nav [aria-pressed=true]{background:var(--green);color:white}
 .controls div,#locate{background:#fff;border-radius:14px;box-shadow:var(--shadow)}
 .controls button{width:43px;height:43px;font-size:24px;display:flex}
 #embedded:not([hidden])~.controls button{width:42px;height:42px}#minus{border-top:1px solid #e6ecea}#locate{color:var(--green)}
+#locate.found{color:#287cec}
+#locate[aria-busy="true"] svg{display:none}
+#locate[aria-busy="true"]::after{content:"";width:17px;height:17px;border:2px solid #d3e7e3;border-top-color:var(--green);border-radius:50%;animation:locating .85s linear infinite}
+@keyframes locating{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){#locate[aria-busy="true"]::after{animation:none}}
+.pins .me{position:absolute;transform:translate(-50%,-50%);z-index:4;pointer-events:none}
 #sheet{background:white;z-index:2;box-shadow:0 -3px 15px #283f3817;border-radius:24px 24px 0 0;padding:0 19px calc(10px + env(safe-area-inset-bottom));margin-top:-9px;max-height:43%;overflow-y:auto;overscroll-behavior:contain}
 #sheet:before{content:"";display:block;margin:9px auto 2px;width:36px;background:#dce1df;border-radius:5px;height:4px}
 #searchSummary{display:flex;align-items:center;gap:10px;min-height:44px;font-size:1.05rem;font-weight:650}
 #count{color:var(--green);background:#eaf5f1;font-weight:550;font-size:.8rem;padding:3px 9px;border-radius:10px}
 #near{margin-left:auto;min-height:42px;font-size:.87rem;color:var(--muted)}
 #near.selected{color:var(--green)}.row{width:100%;padding:14px 0;gap:12px;text-align:left;justify-content:flex-start}
+.list-tools{flex-wrap:wrap;column-gap:10px}
+#nearest{min-width:0;flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:12px 0}
+#nearest:has(+ #searchSummary:not([hidden])){flex-basis:100%;padding-bottom:2px}
+#nearestDistance{color:var(--green);font-weight:600;font-size:.84rem;line-height:1.45}
+.nearest-name{display:flex;align-items:center;max-width:100%;gap:3px;font-size:.93rem}
+.nearest-name strong{font-weight:600;line-height:1.4;min-width:0;overflow-wrap:anywhere}
+.nearest-name svg{width:16px;height:16px;color:var(--green)}
+#nearest:not([hidden])~#near{font-size:.8rem}
+.list-tools:has(#nearest:not([hidden])){border-bottom:1px solid #edf0ef}
 .row+.row{border-top:1px solid #edf0ef}.food{flex:none;border-radius:50%;width:44px;height:44px;background:#e6f4ee;color:#287e68;display:grid;place-items:center}.food svg{width:24px;height:24px}
 .food.warm{color:#b0723c;background:#fcf0e3}
 .info{flex:1;min-width:0}.info strong{display:block;font-size:.96rem;line-height:1.45;font-weight:600}

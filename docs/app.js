@@ -54,10 +54,33 @@ function shown(){
   if(near&&position)rows.sort((a,b)=>meters(position,a)-meters(position,b));
   return rows;
 }
+function closestTo(point,shops){
+  let best=null,distance=Infinity;
+  for(const shop of shops){
+    const d=meters(point,shop);
+    if(d<distance){best=shop;distance=d}
+  }
+  return best;
+}
+function straightKm(d){
+  if(d<10)return "直线不足 0.01 公里";
+  return "直线约 "+(d/1000).toFixed(d<995?2:1)+" 公里";
+}
 function distance(r){
   if(!located(r))return "坐标待核实";
   if(!position)return "";
-  const d=meters(position,r);return "距你 "+(d<1000?d+" 米":(d/1000).toFixed(1)+" 公里");
+  const d=meters(position,r);
+  if(d<10)return "直线不足 10 米";
+  return d<995?"直线约 "+Math.round(d/10)*10+" 米":straightKm(d);
+}
+function renderNearest(){
+  // Always compare all mapped restaurants, even if the search is filtered.
+  const shop=position&&closestTo(position,all);
+  const button=$("#nearest");
+  button.hidden=!shop;
+  $("#nearestDistance").textContent=shop?"离你最近 · "+straightKm(meters(position,shop)):"";
+  $("#nearestName").replaceChildren(shop?shopTitle("span",shop.name):"");
+  button.onclick=shop?()=>openCard(shop):null;
 }
 function place(r){
   const a=text("span","","sub");a.append(icon("pin"),r.address||"地址待核实");return a;
@@ -147,6 +170,7 @@ function marker(r){
 }
 function drawMap(results,mode){
   const points=results.filter(located);
+  if(selected&&located(selected)&&!points.includes(selected))points.push(selected);
   const status=$("#mapStatus");
   status.hidden=points.length>0;
   if(!points.length)status.textContent=failed?"清单加载失败，请刷新重试":results.length?"门店坐标待核实":"暂无匹配的门店";
@@ -155,7 +179,7 @@ function drawMap(results,mode){
     $("#embedded").hidden=!points.length;
     if(!points.length)return;
     embeddedView??=new FoodMapView($("#embedded"));
-    embeddedView.draw(points,focusShop,mode,selected===focusShop && !!selected);
+    embeddedView.draw(points,focusShop,mode,selected===focusShop && !!selected,position);
     return;
   }
   if(sdkCircle){sdkCircle.setMap(null);sdkCircle=null}
@@ -203,9 +227,10 @@ function render(mode="keep"){
   $("#searchSummary").hidden=!searching;
   $("#count").textContent=searching?results.length+" 家":"";
   $("#near").classList.toggle("selected",near);
-  $("#near").lastChild.textContent=near?"恢复默认":"距离优先";
+  $("#near").lastChild.textContent=near?"恢复默认排序":"按距离排序";
   $("#detail").hidden=!selected;
-  $("#near").hidden=!map||!results.some(located);
+  $("#near").hidden=!position||!results.some(located);
+  renderNearest();
   if(selected)card(selected);
   $("#rows").replaceChildren(...resultRows(results));
   if(!results.length)$("#rows").append(text("p",failed?"清单加载失败，请刷新重试":loading?"正在加载…":all.length?"没有找到匹配的馆子":"暂未收录馆子","empty"));
@@ -250,9 +275,12 @@ function dismissCard(){
   const previous=selected,origin=returnView;
   selected=returnView=null;
   if(origin?.list){focusShop=null;setMode(true)}
-  render();
+  const filteredOut=previous&&!match(previous,$("#query").value);
+  if(filteredOut)focusShop=null;
+  render(filteredOut?"fit":"keep");
   if(origin?.list)$("#sheet").scrollTop=origin.top;
-  if(previous)returnFocus(origin?.list?all.find(r=>r.id===origin.id)||previous:previous);
+  if(filteredOut)$("#nearest").focus({preventScroll:true});
+  else if(previous)returnFocus(origin?.list?all.find(r=>r.id===origin.id)||previous:previous);
 }
 function closeDetail(){
   if(!selected)return;
@@ -287,28 +315,66 @@ document.addEventListener("keydown",e=>{
 });
 $("#plus").onclick=()=>map?map.zoomIn():embeddedView?.zoom(1);
 $("#minus").onclick=()=>map?map.zoomOut():embeddedView?.zoom(-1);
+let locating=false;
 function locate(sort=false){
-  if(!map)return toast("当前地图暂不支持站内定位");
-  if(!navigator.geolocation||!window.isSecureContext)return toast("请在支持定位的 HTTPS 浏览器中打开");
+  if(locating)return;
+  if(!window.isSecureContext||!navigator.geolocation)return toast("请在支持定位的 HTTPS 浏览器中打开");
+  const button=$("#locate"),previous=selected;
+  locating=true;button.disabled=true;button.setAttribute("aria-busy","true");
   toast("正在获取位置…");
-  navigator.geolocation.getCurrentPosition(({coords})=>{
-    AMap.convertFrom([coords.longitude,coords.latitude],"gps",(status,result)=>{
-      const p=result?.locations?.[0];
-      if(status!=="complete"||!p)return toast("坐标转换失败，仍可浏览清单");
-      position=[p.getLng(),p.getLat()];
+  let ended=false,deadline;
+  const finish=(coords,message)=>{
+    if(ended)return;
+    ended=true;clearTimeout(deadline);
+    locating=false;button.disabled=false;button.setAttribute("aria-busy","false");
+    if(!coords){
+      if(position){
+        position=null;near=false;me?.setMap(null);me=null;
+        button.classList.toggle("found",false);render();
+      }
+      return toast(message);
+    }
+    position=coords;near=true;
+    button.classList.toggle("found",true);
+    const center=!sort&&!list&&selected===previous;
+    if(center){selected=focusShop=returnView=null;setURL(null)}
+    if(map){
       me?.setMap(null);
       me=new AMap.Marker({map,position,content:text("div","","me"),anchor:"center",title:"我的位置"});
-      if(!sort&&!list)map.setZoomAndCenter(14,position);
-      near=sort||near;render();if(!sort&&!list)map.setCenter(position);
-      toast(all.some(located)?"已定位，距离为直线距离":"已定位，门店坐标待核实");
-    });
-  },err=>toast(err.code===1?"未授权定位，仍可搜索和浏览":"定位失败，仍可搜索和浏览"),{timeout:10000,maximumAge:30000,enableHighAccuracy:true});
+    }
+    render(center?"locate":"keep");
+    if(center&&map){
+      const pane=$("#amap");
+      const camera=MapPlane.localView(position,shown().filter(located),pane.clientWidth,pane.clientHeight);
+      map.setZoomAndCenter(camera.z,MapPlane.center(camera),true);
+    }
+    if(center||sort)$("#sheet").scrollTop=0;
+    const closest=closestTo(position,all);
+    const feedback=closest?closest.name+" 离你最近，"+straightKm(meters(position,closest)):"暂无已核实坐标的馆子";
+    toast(message?feedback+"。"+message:feedback);
+  };
+  const failed=err=>finish(null,err?.code===1?"未授权定位，仍可搜索和浏览":err?.code===3?
+    "定位超时，请在信号较好的地方重试":"定位失败，请检查系统定位和浏览器权限");
+  deadline=setTimeout(()=>failed({code:3}),22000);
+  try{
+    navigator.geolocation.getCurrentPosition(({coords})=>{
+      if(ended)return;
+      const {longitude:lng,latitude:lat,accuracy}=coords;
+      if(!Number.isFinite(lng)||!Number.isFinite(lat)||Math.abs(lng)>180||Math.abs(lat)>85)return failed();
+      const note=accuracy>500?"定位精度较低，距离仅供参考":"";
+      if(!map)return finish(gpsToMap([lng,lat]),note);
+      AMap.convertFrom([lng,lat],"gps",(status,result)=>{
+        const p=result?.locations?.[0];
+        if(status!=="complete"||!p)return finish(null,"坐标转换失败，请重试");
+        finish([p.getLng(),p.getLat()],note);
+      });
+    },failed,{timeout:12000,maximumAge:15000,enableHighAccuracy:true});
+  }catch{failed()}
 }
 $("#locate").onclick=()=>locate();
 $("#near").onclick=()=>{
-  if(!all.some(located))return toast("馆子坐标待核实，暂时无法按距离排序");
   if(!position)return locate(true);
-  near=!near;render();
+  near=!near;render();$("#sheet").scrollTop=0;
 };
 $("#share").onclick=async()=>{
   if(location.protocol==="file:")return toast("这是离线预览，请直接分享 HTML 文件");
