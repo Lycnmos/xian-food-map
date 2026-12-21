@@ -353,23 +353,50 @@ function locate(sort=false){
     const feedback=closest?closest.name+" 离你最近，"+straightKm(meters(position,closest)):"暂无已核实坐标的馆子";
     toast(message?feedback+"。"+message:feedback);
   };
-  const failed=err=>finish(null,err?.code===1?"未授权定位，仍可搜索和浏览":err?.code===3?
-    "定位超时，请在信号较好的地方重试":"定位失败，请检查系统定位和浏览器权限");
-  deadline=setTimeout(()=>failed({code:3}),22000);
-  try{
-    navigator.geolocation.getCurrentPosition(({coords})=>{
-      if(ended)return;
-      const {longitude:lng,latitude:lat,accuracy}=coords;
-      if(!Number.isFinite(lng)||!Number.isFinite(lat)||Math.abs(lng)>180||Math.abs(lat)>85)return failed();
+  const unavailable="系统定位暂不可用，请检查定位服务或换用系统浏览器";
+  function request(precise){
+    // Browser timeout starts after permission. This guard is only for a
+    // WebView that never calls either callback, including a stalled prompt.
+    clearTimeout(deadline);
+    deadline=setTimeout(()=>finish(null,"浏览器未响应定位请求，请确认已允许此网站使用位置"),60000);
+    let settled=false;
+    function failed(err){
+      if(ended||settled)return;
+      settled=true;
+      if(err?.code===1)return finish(null,"未授权定位，请检查浏览器和网站的位置权限");
+      if(!precise&&(err?.code===2||err?.code===3)){
+        toast("暂未获取位置，正在重试…");
+        return request(true);
+      }
+      finish(null,err?.code===3?"定位超时，请检查系统定位服务，或用系统浏览器重试":unavailable);
+    }
+    function found(result){
+      if(ended||settled)return;
+      const {longitude:lng,latitude:lat,accuracy}=result?.coords||{};
+      if(!Number.isFinite(lng)||!Number.isFinite(lat)||Math.abs(lng)>180||Math.abs(lat)>85)return failed({code:2});
+      settled=true;
       const note=accuracy>500?"定位精度较低，距离仅供参考":"";
       if(!map)return finish(gpsToMap([lng,lat]),note);
-      AMap.convertFrom([lng,lat],"gps",(status,result)=>{
-        const p=result?.locations?.[0];
-        if(status!=="complete"||!p)return finish(null,"坐标转换失败，请重试");
-        finish([p.getLng(),p.getLat()],note);
+      // Coordinate conversion is independent of the device location request.
+      clearTimeout(deadline);
+      const fallback=()=>finish(gpsToMap([lng,lat]),note);
+      deadline=setTimeout(fallback,5000);
+      try{
+        AMap.convertFrom([lng,lat],"gps",(status,result)=>{
+          if(ended)return;
+          const p=result?.locations?.[0];
+          if(status!=="complete"||!p)return fallback();
+          finish([p.getLng(),p.getLat()],note);
+        });
+      }catch{fallback()}
+    }
+    try{
+      navigator.geolocation.getCurrentPosition(found,failed,{
+        enableHighAccuracy:precise,timeout:precise?20000:8000,maximumAge:precise?0:15000
       });
-    },failed,{timeout:12000,maximumAge:15000,enableHighAccuracy:true});
-  }catch{failed()}
+    }catch{failed()}
+  }
+  request(false);
 }
 $("#locate").onclick=()=>locate();
 $("#near").onclick=()=>{
