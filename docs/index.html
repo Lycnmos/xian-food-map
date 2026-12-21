@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <title>西安私藏美食地图</title>
-<link rel="stylesheet" href="style.css?v=20261221a">
+<link rel="stylesheet" href="style.css?v=20261221c">
 </head>
 <body>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -33,6 +33,21 @@
   <div class="pins" role="group" aria-label="地图上的馆子"></div>
 </div>
 <div class="controls" hidden><div><button id="plus" aria-label="放大地图">+</button><button id="minus" aria-label="缩小地图">−</button></div><button id="locate" type="button" title="我的位置" aria-label="我的位置"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22"/></svg></button></div>
+<div id="originTools">
+  <span id="locStatus" role="status" hidden></span>
+  <button id="pickLocation" type="button" aria-controls="pointPanel"><svg aria-hidden="true"><use href="#pin"/></svg><span>地图选点</span></button>
+</div>
+<div id="pointTarget" aria-hidden="true">
+  <svg viewBox="0 0 36 44"><path d="M18 42C15 37 2 27 2 17a16 16 0 0 1 32 0c0 10-13 20-16 25Z"/><circle cx="18" cy="17" r="6"/></svg>
+</div>
+</section>
+<section id="pointPanel" hidden aria-label="地图选点">
+  <p id="pointHelp">拖动地图，将图钉对准你想查询的位置</p>
+  <div>
+    <button id="cancelPoint" type="button">取消</button>
+    <button id="clearPoint" type="button" hidden>清除选点</button>
+    <button id="usePoint" type="button" aria-describedby="pointHelp">确认选点</button>
+  </div>
 </section>
 <nav aria-label="视图"><button id="mapMode" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M2 5 9 3l6 2 7-2v16l-7 2-6-2-7 2ZM9 3v16m6-14v16"/></svg>地图</button><button id="listMode" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M8 5h13M8 12h13M8 19h13M3 5h.1M3 12h.1M3 19h.1" stroke-width="2.3"/></svg>列表</button></nav>
 <article id="detail" role="dialog" aria-labelledby="detail-name" hidden tabindex="-1"></article>
@@ -52,6 +67,6 @@
 </main>
 <div id="toast" role="status" hidden></div>
 <script src="config.js"></script>
-<script src="map-view.js?v=20261221a"></script>
-<script src="app.js?v=20261221b"></script>
+<script src="map-view.js?v=20261221c"></script>
+<script src="app.js?v=20261221c"></script>
 </body></html>

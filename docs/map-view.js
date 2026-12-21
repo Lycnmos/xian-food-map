@@ -89,7 +89,23 @@ class FoodMapView {
   bounds() { return MapPlane.fit(this.points,this.host.clientWidth,this.host.clientHeight); }
   around(shop) { return MapPlane.nearby(shop,this.host.clientWidth,this.host.clientHeight); }
   localView() { return MapPlane.localView(this.position,this.points,this.host.clientWidth,this.host.clientHeight); }
-  draw(points,focus,mode,withRange=false,position=null) {
+  // During point selection the pin stays in the centre while the map moves.
+  beginPick() {
+    this.beforePick={camera:this.camera,fit:this.fit,framed:this.framed,userView:this.userView};
+    this.fit=this.userView=false;
+    this.framed=null;
+    this.move(this.camera);
+  }
+  endPick(restore) {
+    const previous=this.beforePick;
+    this.beforePick=null;
+    if(!restore||!previous)return;
+    Object.assign(this,previous);
+    this.move(this.camera);
+  }
+  draw(points,focus,mode,withRange=false,position=null,manual=false) {
+    this.dot.classList.toggle('chosen',manual);
+    this.dot.setAttribute('aria-label',manual?'地图选点':'我的位置');
     this.position=position;
     this.here=position?MapPlane.project(...position):null;
     if(mode!=='keep'||!this.here)this.userView=false;
@@ -289,7 +305,7 @@ class FoodMapView {
     listen('click',e=>{
       if(dragged && e.detail){e.preventDefault();e.stopPropagation()}
     });
-    pad.onclick=closeDetail;
+    pad.onclick=()=>{if(!this.beforePick)closeDetail()};
     const zoomAt=(e,step)=>{
       const r=pad.getBoundingClientRect();
       this.zoom(step,e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2);

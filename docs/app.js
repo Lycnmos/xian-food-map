@@ -44,6 +44,7 @@ function rank(r){
 const tone=r=>levels[r.rating]?.color||"#697777";
 let all=[],selected=null,list=false,map=null,marks=[],position=null,me=null,near=false,timer,loading=true,failed=false;
 // A highlighted pin can stay on the map after its card closes.
+let manualOrigin=false, picking=false, cancelLocation=null, previousCamera=null;
 let focusShop=null, embeddedView=null, hoverTimer, returnView=null, sdkCircle=null;
 function toast(t){
   clearTimeout(timer);$("#toast").textContent=t;$("#toast").hidden=false;
@@ -70,15 +71,16 @@ function distance(r){
   if(!located(r))return "坐标待核实";
   if(!position)return "";
   const d=meters(position,r);
-  if(d<10)return "直线不足 10 米";
-  return d<995?"直线约 "+Math.round(d/10)*10+" 米":straightKm(d);
+  const value=d<10?"直线不足 10 米":d<995?"直线约 "+Math.round(d/10)*10+" 米":straightKm(d);
+  return manualOrigin?"距选点"+value.slice(2):value;
 }
 function renderNearest(){
   // Always compare all mapped restaurants, even if the search is filtered.
   const shop=position&&closestTo(position,all);
   const button=$("#nearest");
   button.hidden=!shop;
-  $("#nearestDistance").textContent=shop?"离你最近 · "+straightKm(meters(position,shop)):"";
+  const label=manualOrigin?"距选点最近":"离你最近";
+  $("#nearestDistance").textContent=shop?label+" · "+straightKm(meters(position,shop)):"";
   $("#nearestName").replaceChildren(shop?shopTitle("span",shop.name):"");
   button.onclick=shop?()=>openCard(shop):null;
 }
@@ -179,7 +181,7 @@ function drawMap(results,mode){
     $("#embedded").hidden=!points.length;
     if(!points.length)return;
     embeddedView??=new FoodMapView($("#embedded"));
-    embeddedView.draw(points,focusShop,mode,selected===focusShop && !!selected,position);
+    embeddedView.draw(points,focusShop,mode,selected===focusShop && !!selected,position,manualOrigin);
     return;
   }
   if(sdkCircle){sdkCircle.setMap(null);sdkCircle=null}
@@ -292,6 +294,7 @@ function readLink(){
   return id?all.find(r=>r.id===id)||null:null;
 }
 window.onpopstate=()=>{
+  if(picking)leavePicker(true);
   const shop=readLink();
   if(!shop){dismissCard();return}
   returnView=history.state?.returnView||{list,top:$("#sheet").scrollTop,id:shop.id};
@@ -310,65 +313,152 @@ $("#mapMode").onclick=()=>view(false);$("#listMode").onclick=()=>view(true);
 $("#query").oninput=resetView;
 $("#query").onkeydown=e=>{if(e.key==="Enter")e.target.blur()};
 document.addEventListener("keydown",e=>{
+  if(picking){
+    if(e.key==="Escape"){e.preventDefault();leavePicker(true)}
+    const step=e.shiftKey?80:15;
+    const delta={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowDown:[0,step],ArrowUp:[0,-step]}[e.key];
+    if(delta){
+      e.preventDefault();
+      if(map)map.panBy(-delta[0],-delta[1]);
+      else{
+        const c=embeddedView.camera,scale=MapPlane.scale(c.z);
+        embeddedView.move({x:c.x+delta[0]/scale,y:c.y+delta[1]/scale,z:c.z},100);
+      }
+    }
+    return;
+  }
   if(e.key!=="Escape")return;
   if(selected)closeDetail();else if(focusShop)resetView();
 });
 $("#plus").onclick=()=>map?map.zoomIn():embeddedView?.zoom(1);
 $("#minus").onclick=()=>map?map.zoomOut():embeddedView?.zoom(-1);
+function locationStatus(value=""){
+  const el=$("#locStatus");
+  el.textContent=value;el.hidden=!value;
+}
+function originMarker(){
+  me?.setMap(null);me=null;
+  if(map&&position)me=new AMap.Marker({
+    map,position,content:text("div","",manualOrigin?"me chosen":"me"),anchor:"center",
+    title:manualOrigin?"地图选点":"我的位置"
+  });
+  $("#locate").classList.toggle("found",!!position&&!manualOrigin);
+  $("#pickLocation span").textContent=manualOrigin?"重新选点":"地图选点";
+}
+function applyOrigin(coords,manual,center,sort,message){
+  locationStatus();
+  position=coords;manualOrigin=manual;near=true;
+  if(center){selected=focusShop=returnView=null;setURL(null)}
+  originMarker();
+  render(center?"locate":"keep");
+  if(center&&map){
+    const pane=$("#amap");
+    map.resize();
+    const camera=MapPlane.localView(position,shown().filter(located),pane.clientWidth,pane.clientHeight);
+    map.setZoomAndCenter(camera.z,MapPlane.center(camera),true);
+  }
+  if(center||sort)$("#sheet").scrollTop=0;
+  const closest=closestTo(position,all);
+  const feedback=closest?closest.name+(manual?" 距选点最近，":" 离你最近，")+straightKm(meters(position,closest)):"暂无已核实坐标的馆子";
+  toast(message?feedback+"。"+message:feedback);
+}
+function clearOrigin(){
+  position=null;manualOrigin=near=false;
+  originMarker();locationStatus();
+}
+function pickCenter(){
+  if(!map)return MapPlane.center(embeddedView.camera);
+  const p=map.getCenter();
+  return [p.getLng(),p.getLat()];
+}
+function beginPicker(){
+  if(picking||list||(!map&&!embeddedView?.camera))return;
+  cancelLocation?.();
+  clearTimeout(timer);$("#toast").hidden=true;
+  clearTimeout(hoverTimer);
+  picking=true;
+  if(map)previousCamera={center:pickCenter(),zoom:map.getZoom()};
+  else embeddedView.beginPick();
+  document.body.classList.add("picking");
+  $("#pointPanel").hidden=false;
+  $("#clearPoint").hidden=!manualOrigin;
+  if(map)map.resize();
+  $("#usePoint").focus({preventScroll:true});
+}
+function leavePicker(restore){
+  if(!picking)return;
+  picking=false;
+  document.body.classList.remove("picking");
+  $("#pointPanel").hidden=true;
+  if(map){
+    map.resize();
+    if(restore&&previousCamera)map.setZoomAndCenter(previousCamera.zoom,previousCamera.center,true);
+    previousCamera=null;
+  }else embeddedView.endPick(restore);
+  $("#pickLocation").focus({preventScroll:true});
+}
+$("#pickLocation").onclick=beginPicker;
+$("#cancelPoint").onclick=()=>leavePicker(true);
+$("#usePoint").onclick=()=>{
+  if(!picking)return;
+  // The AMap centre is already GCJ-02. Do not apply GPS conversion twice.
+  const [x,y]=pickCenter();
+  if(!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(y)>85)return toast("请在地图范围内选点");
+  const point=[((x+180)%360+360)%360-180,y];
+  leavePicker(false);
+  applyOrigin(point,true,true,true);
+};
+$("#clearPoint").onclick=()=>{
+  if(!picking||!manualOrigin)return;
+  leavePicker(true);
+  clearOrigin();render(selected?"focus":"fit");
+  toast("选点已清除");
+};
 let locating=false;
 function locate(sort=false){
-  if(locating)return;
-  if(!window.isSecureContext||!navigator.geolocation)return toast("请在支持定位的 HTTPS 浏览器中打开");
+  if(locating||picking)return;
+  if(!window.isSecureContext||!navigator.geolocation){
+    locationStatus("定位不可用");return toast("请在支持定位的 HTTPS 浏览器中打开，或使用地图选点");
+  }
   const button=$("#locate"),previous=selected;
   locating=true;button.disabled=true;button.setAttribute("aria-busy","true");
-  toast("正在获取位置…");
+  locationStatus("定位中…");
+  toast("正在获取位置，可随时切换到地图选点");
   let ended=false,deadline;
-  const finish=(coords,message)=>{
-    if(ended)return;
-    ended=true;clearTimeout(deadline);
+  // A pending browser call cannot be aborted. Ignore all its callbacks
+  // after switching to manual mode, even if the picker is later cancelled.
+  function stop(){
+    ended=true;clearTimeout(deadline);cancelLocation=null;
     locating=false;button.disabled=false;button.setAttribute("aria-busy","false");
+    locationStatus();
+  }
+  cancelLocation=stop;
+  const finish=(coords,message,reason)=>{
+    if(ended)return;
+    stop();
     if(!coords){
-      if(position){
-        position=null;near=false;me?.setMap(null);me=null;
-        button.classList.toggle("found",false);render();
-      }
-      return toast(message);
+      if(position&&!manualOrigin){clearOrigin();render()}
+      locationStatus(reason||"定位失败");
+      return toast(message+(manualOrigin?"，仍按选点计算":""));
     }
-    position=coords;near=true;
-    button.classList.toggle("found",true);
-    const center=!sort&&!list&&selected===previous;
-    if(center){selected=focusShop=returnView=null;setURL(null)}
-    if(map){
-      me?.setMap(null);
-      me=new AMap.Marker({map,position,content:text("div","","me"),anchor:"center",title:"我的位置"});
-    }
-    render(center?"locate":"keep");
-    if(center&&map){
-      const pane=$("#amap");
-      const camera=MapPlane.localView(position,shown().filter(located),pane.clientWidth,pane.clientHeight);
-      map.setZoomAndCenter(camera.z,MapPlane.center(camera),true);
-    }
-    if(center||sort)$("#sheet").scrollTop=0;
-    const closest=closestTo(position,all);
-    const feedback=closest?closest.name+" 离你最近，"+straightKm(meters(position,closest)):"暂无已核实坐标的馆子";
-    toast(message?feedback+"。"+message:feedback);
+    applyOrigin(coords,false,!sort&&!list&&selected===previous,sort,message);
   };
-  const unavailable="系统定位暂不可用，请检查定位服务或换用系统浏览器";
+  const unavailable="系统定位暂不可用，请在系统浏览器中打开或使用地图选点";
+  // Bound the whole interaction even if the host never resolves a prompt.
+  deadline=setTimeout(()=>finish(null,"浏览器未响应定位请求，请使用地图选点或在系统浏览器中打开","未响应"),35000);
   function request(precise){
-    // Browser timeout starts after permission. This guard is only for a
-    // WebView that never calls either callback, including a stalled prompt.
-    clearTimeout(deadline);
-    deadline=setTimeout(()=>finish(null,"浏览器未响应定位请求，请确认已允许此网站使用位置"),60000);
     let settled=false;
     function failed(err){
       if(ended||settled)return;
       settled=true;
-      if(err?.code===1)return finish(null,"未授权定位，请检查浏览器和网站的位置权限");
+      if(err?.code===1)return finish(null,"未授权定位，可检查网站权限或使用地图选点","未授权");
       if(!precise&&(err?.code===2||err?.code===3)){
+        locationStatus("重试中…");
         toast("暂未获取位置，正在重试…");
         return request(true);
       }
-      finish(null,err?.code===3?"定位超时，请检查系统定位服务，或用系统浏览器重试":unavailable);
+      if(err?.code===3)return finish(null,"定位超时，可使用地图选点或在系统浏览器中打开","定位超时");
+      finish(null,unavailable,"定位不可用");
     }
     function found(result){
       if(ended||settled)return;
@@ -429,8 +519,10 @@ function startMap(){
       const real=new AMap.Map("amap",{center:[108.947,34.26],zoom:12,resizeEnable:true,viewMode:"2D"});
       real.on("complete",()=>{
         if(expired||map)return;
+        if(picking){clearTimeout(timeout);fallback();return}
         clearTimeout(timeout);map=real;
-        map.on("click",closeDetail);
+        map.on("click",()=>{if(!picking)closeDetail()});
+        originMarker();
         embeddedView?.destroy();embeddedView=null;
         $("#embedded").hidden=true;$("#locate").hidden=false;
         $("#plus").disabled=$("#minus").disabled=false;

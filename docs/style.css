@@ -179,3 +179,35 @@ header{display:flex;align-items:center;gap:30px;padding:16px 25px}.brand{margin:
 .pins.compact .marker.active i{width:36px;height:36px}
 @media(max-height:650px) and (max-width:759px){.pins.compact .marker.active b{font-size:16px;padding-block:4px}.pins.compact .marker.active i{width:32px;height:32px}}
 @media(max-height:490px) and (max-width:759px){body:not(.list) header{display:flex;gap:10px;align-items:center}body:not(.list) .brand{margin:0}body:not(.list) .brand h1,body:not(.list) .brand span{display:none}body:not(.list) #share{margin:0}body:not(.list) .search{flex:1;min-width:0}body:not(.list) main{display:grid;grid-template-columns:40% 60%;grid-template-rows:52px 1fr;padding:0}body:not(.list) #scene{grid-column:2;grid-row:1/3}body:not(.list) #sheet{grid-column:1;grid-row:2;max-height:none}body:not(.list) nav{width:calc(40% - 20px);left:10px;right:auto}nav button{padding-inline:4px}}
+
+/* Keep the alternative available even when the browser never responds. */
+#originTools{position:absolute;z-index:4;right:58px;bottom:22px;display:flex;align-items:center;max-width:calc(100% - 142px);background:#fff;border-radius:14px;box-shadow:var(--shadow)}
+.controls[hidden]~#originTools,#pointTarget{display:none}
+#locStatus{padding:2px 10px;border-right:1px solid #dee8e4;color:#596964;font-size:.8rem;line-height:1.3}
+#pickLocation{min-height:42px;padding:0 12px;color:var(--green);font-size:.88rem;font-weight:600;white-space:nowrap;gap:5px}
+#pickLocation svg{width:17px;height:17px}
+@media(max-width:355px){
+  #pickLocation{padding-inline:9px}
+  #locStatus{padding-inline:7px;font-size:.76rem}
+  #locStatus:not([hidden])+#pickLocation svg{display:none}
+}
+.me.chosen{background:#197a67;border-radius:6px;box-shadow:0 0 0 7px #197a6726,0 1px 5px #21362c3d}
+body.picking:not(.list) main{display:flex;padding:0}
+body.picking :is(header,nav,#sheet,#detail,#locate,#originTools,.pins,.marker,.shop-range,.me){display:none!important}
+body.picking #scene{border:none}
+body.picking #pointTarget{position:absolute;z-index:5;display:block;left:50%;top:50%;width:0;height:0;pointer-events:none}
+#pointTarget:before{content:"";position:absolute;left:-5px;top:-5px;width:6px;height:6px;background:var(--green);border:2px solid #fff;box-shadow:0 0 0 5px #197a672a;border-radius:50%}
+#pointTarget svg{position:absolute;bottom:2px;left:-18px;width:36px;height:44px;fill:var(--green);stroke:white;stroke-width:2.5;filter:drop-shadow(0 3px 3px #173f3652)}
+#pointTarget circle{fill:white}
+#pointPanel{flex:none;width:min(100%,500px);margin-inline:auto;text-align:center;padding:14px 16px calc(12px + env(safe-area-inset-bottom))}
+#pointHelp{font-size:.92rem;line-height:1.45;font-weight:550}
+#pointPanel div{display:flex;gap:9px;margin-top:12px}
+#pointPanel button{font-size:.94rem;font-weight:550;min-height:44px;padding:0 14px;border-radius:13px;background:#eff3f2;color:#445550}
+#pointPanel #usePoint{flex:1;background:var(--green);color:#fff}
+#pointPanel #clearPoint{background:#e6f4ee;color:var(--green)}
+@media(max-height:460px){
+  #pointPanel{padding-block:7px calc(7px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:space-between;gap:8px;width:min(100%,640px)}
+  #pointPanel div{margin-top:0;flex:none}
+  #pointHelp{font-size:.82rem}
+  #pointPanel button{padding-inline:10px}
+}
