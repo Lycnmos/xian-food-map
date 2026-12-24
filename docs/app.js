@@ -193,7 +193,7 @@ function drawMap(results,mode){
   if(marks.length)map.add(marks);
   if(selected && located(selected)){
     sdkCircle=new AMap.Circle({center:[selected.longitude,selected.latitude],radius:MapPlane.radiusM,
-      strokeColor:"#197a67",strokeWeight:1.5,strokeOpacity:.72,fillColor:"#197a67",fillOpacity:.055,bubble:true});
+      strokeColor:"#407ba6",strokeWeight:1.5,strokeOpacity:.72,fillColor:"#89cff0",fillOpacity:.13,bubble:true});
     sdkCircle.setMap(map);
   }
   if(mode==="focus"&&focusShop){
