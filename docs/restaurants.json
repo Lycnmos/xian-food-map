@@ -125,5 +125,30 @@
     "rating": 5,
     "dianping_url": "https://www.dianping.com/shop/HaB0zALW11jkXqdk",
     "updated_at": "2026-12-20"
+  },
+  {
+    "id": "zhuangde-fengcheng3",
+    "name": "庄德面(凤城三路店)",
+    "address": "西安市未央区凤城三路6号大院",
+    "longitude": 108.95817,
+    "latitude": 34.321904,
+    "coordinate_system": "GCJ-02",
+    "dishes": ["手抓饭", "烤外腰", "油包肝", "过油肉拌面"],
+    "rating": 5,
+    "dianping_url": "https://www.dianping.com/shop/H33vUeURvHyH0tjK",
+    "updated_at": "2026-12-24"
+  },
+  {
+    "id": "shangzhai-fengcheng6",
+    "name": "尚寨嫽扎咧面馆(凤城六路店)",
+    "address": "西安市未央区开元路与凤城六路十字西北角",
+    "longitude": 108.953493,
+    "latitude": 34.333745,
+    "coordinate_system": "GCJ-02",
+    "dishes": [],
+    "rating": null,
+    "tags": ["西安特色美食"],
+    "dianping_url": "https://www.dianping.com/shop/G8nBdSPpEBhKalw4",
+    "updated_at": "2026-12-24"
   }
 ]
