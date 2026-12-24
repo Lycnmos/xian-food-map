@@ -95,7 +95,7 @@ function shopTitle(tag,name){
   return title;
 }
 function row(r,group){
-  const el=text("button","","row"),food=text("span","","food"+(art(r)==="soup"?" warm":"")), info=text("span","","info");
+  const el=text("button","","row"),food=text("span","","food"), info=text("span","","info");
   el.setAttribute("data-shop",r.id);
   food.append(icon(art(r)));info.append(shopTitle("strong",r.name),place(r));
   const extra=text("span","","extra");

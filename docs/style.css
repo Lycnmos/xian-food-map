@@ -72,7 +72,6 @@ nav [aria-pressed=true]{background:var(--primary);color:var(--ink)}
 #nearest:not([hidden])~#near{font-size:.8rem}
 .list-tools:has(#nearest:not([hidden])){border-bottom:1px solid #edf1f4}
 .row+.row{border-top:1px solid #edf1f4}.food{flex:none;border-radius:50%;width:44px;height:44px;background:var(--secondary);color:var(--accent);display:grid;place-items:center}.food svg{width:24px;height:24px}
-.food.warm{color:#b0723c;background:#fcf0e3}
 .info{flex:1;min-width:0}.info strong{display:block;font-size:.96rem;line-height:1.45;font-weight:600}
 .branch{display:inline-block;max-width:100%}
 .sub,.extra,.place{display:flex;align-items:center;gap:4px;margin-top:5px;color:var(--muted);font-size:.85rem;line-height:1.5}.sub svg,.place svg{width:15px;height:15px}
