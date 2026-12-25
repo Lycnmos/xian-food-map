@@ -150,5 +150,57 @@
     "tags": ["西安特色美食"],
     "dianping_url": "https://www.dianping.com/shop/G8nBdSPpEBhKalw4",
     "updated_at": "2026-12-24"
+  },
+  {
+    "id": "majialaoliu-dalianhuachi",
+    "name": "马家老六水盆牛羊肉羊杂羔",
+    "address": "西安市莲湖区大莲花池街65号",
+    "longitude": 108.943065,
+    "latitude": 34.26892,
+    "coordinate_system": "GCJ-02",
+    "dishes": ["优质羊杂汤"],
+    "rating": 5,
+    "tags": ["西安特色美食"],
+    "dianping_url": null,
+    "updated_at": "2026-12-24"
+  },
+  {
+    "id": "limu-dalianhuachi",
+    "name": "梨木小炒泡馍",
+    "address": "西安市莲湖区大莲花池街60号",
+    "longitude": 108.942751,
+    "latitude": 34.269533,
+    "coordinate_system": "GCJ-02",
+    "dishes": [],
+    "rating": 4,
+    "tags": ["西安特色美食"],
+    "dianping_url": "https://www.dianping.com/shop/l2G8CC3UfVnP7Fdo",
+    "updated_at": "2026-12-24"
+  },
+  {
+    "id": "lijia-dalianhuachi",
+    "name": "李家特色小炒泡馍",
+    "address": "西安市莲湖区大莲花池街61号",
+    "longitude": 108.943065,
+    "latitude": 34.268776,
+    "coordinate_system": "GCJ-02",
+    "dishes": [],
+    "rating": 5,
+    "tags": ["西安特色美食"],
+    "dianping_url": "https://www.dianping.com/shop/H5zhORm8BBpbaxP7",
+    "updated_at": "2026-12-24"
+  },
+  {
+    "id": "laochenjia-dongxin",
+    "name": "清真·老陈家烩菜(东新街总店)",
+    "address": "西安市新城区东新街138号",
+    "longitude": 108.96595,
+    "latitude": 34.264187,
+    "coordinate_system": "GCJ-02",
+    "dishes": [],
+    "rating": 5,
+    "tags": ["西安特色美食"],
+    "dianping_url": "https://www.dianping.com/shop/2006626",
+    "updated_at": "2026-12-24"
   }
 ]
