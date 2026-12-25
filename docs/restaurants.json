@@ -161,8 +161,8 @@
     "dishes": ["优质羊杂汤"],
     "rating": 5,
     "tags": ["西安特色美食"],
-    "dianping_url": null,
-    "updated_at": "2026-12-24"
+    "dianping_url": "https://www.dianping.com/shop/l8yeZLParqAfeCQk",
+    "updated_at": "2026-12-26"
   },
   {
     "id": "limu-dalianhuachi",
@@ -202,5 +202,17 @@
     "tags": ["西安特色美食"],
     "dianping_url": "https://www.dianping.com/shop/2006626",
     "updated_at": "2026-12-24"
+  },
+  {
+    "id": "xiaonanyuan-xidian",
+    "name": "小南圆",
+    "address": "西安市雁塔区光华路（西电北校区南门向东150米）",
+    "longitude": 108.918026,
+    "latitude": 34.229134,
+    "coordinate_system": "GCJ-02",
+    "dishes": ["滑蛋牛肉＋叉烧（口味偏甜，可以带小孩吃）"],
+    "rating": 4,
+    "dianping_url": "https://www.dianping.com/shop/H7DO607FSsm47pTv",
+    "updated_at": "2026-12-26"
   }
 ]
