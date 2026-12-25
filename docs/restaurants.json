@@ -214,5 +214,67 @@
     "rating": 4,
     "dianping_url": "https://www.dianping.com/shop/H7DO607FSsm47pTv",
     "updated_at": "2026-12-26"
+  },
+  {
+    "id": "liji-jingguan",
+    "name": "潮汕李记牛肉火锅(东二环景观路店)",
+    "address": "西安市碑林区东二环长乐公园北景观路5号",
+    "longitude": 108.999396,
+    "latitude": 34.264003,
+    "coordinate_system": "GCJ-02",
+    "dishes": [],
+    "rating": 4,
+    "dianping_url": null,
+    "updated_at": "2026-12-26"
+  },
+  {
+    "id": "quanhecheng-fengcheng2",
+    "name": "泉和诚牛肉养生馆(凤城二路店)",
+    "address": "西安市未央区太华北路242号1号楼2号门面房（凤城二路口西南角）",
+    "longitude": 108.97086,
+    "latitude": 34.316904,
+    "coordinate_system": "GCJ-02",
+    "dishes": [],
+    "rating": 4,
+    "tags": ["只推荐这家店"],
+    "dianping_url": null,
+    "updated_at": "2026-12-26"
+  },
+  {
+    "id": "yuehai-fengcheng1",
+    "name": "粤海客家小厨(凤城一路店)",
+    "address": "西安市未央区凤城一路东段皇家园林北门东二号",
+    "longitude": 108.961959,
+    "latitude": 34.313509,
+    "coordinate_system": "GCJ-02",
+    "dishes": ["腊味煲仔饭", "脆皮烧鹅", "海鲜粥"],
+    "rating": 5,
+    "dianping_url": "https://m.dianping.com/shop/18199420",
+    "updated_at": "2026-12-26"
+  },
+  {
+    "id": "xiyu-xiaonanmen",
+    "name": "清真·西域椒麻鸡(小南门店)",
+    "address": "西安市碑林区太阳庙门街西口（小南门里十字东南角）",
+    "longitude": 108.936544,
+    "latitude": 34.252358,
+    "coordinate_system": "GCJ-02",
+    "dishes": [],
+    "rating": 4,
+    "dianping_url": null,
+    "updated_at": "2026-12-26"
+  },
+  {
+    "id": "xiaochangan-beierhuan",
+    "name": "晓长安·新陕菜(北二环店)",
+    "address": "西安市未央区北二环东段马旗寨路1号",
+    "longitude": 108.97505,
+    "latitude": 34.308813,
+    "coordinate_system": "GCJ-02",
+    "dishes": ["油泼辣子一道菜", "油泼面", "臊子面"],
+    "rating": 4,
+    "tags": ["西安特色美食"],
+    "dianping_url": null,
+    "updated_at": "2026-12-26"
   }
 ]
