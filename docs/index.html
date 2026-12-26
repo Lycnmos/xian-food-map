@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <title>西安私藏美食地图</title>
-<link rel="stylesheet" href="style.css?v=20261226a">
+<link rel="stylesheet" href="style.css?v=20261226mobile">
 </head>
 <body>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -37,6 +37,7 @@
   <span id="locStatus" role="status" hidden></span>
   <button id="pickLocation" type="button" aria-controls="pointPanel"><svg aria-hidden="true"><use href="#pin"/></svg><span>地图选点</span></button>
 </div>
+<section id="nearbyCard" class="nearby-card" hidden aria-label="附近私藏美食"><h2></h2><div class="nearby-results"></div><p class="nearby-note"></p></section>
 <button id="moreLabels" class="more-labels" aria-haspopup="dialog" aria-controls="labelList" hidden></button>
 <dialog id="labelList" aria-labelledby="labelListTitle">
   <header><strong id="labelListTitle">地图上的其他馆子</strong><button aria-label="关闭馆子清单"><svg><use href="#close-icon"/></svg></button></header>
@@ -57,6 +58,10 @@
 <nav aria-label="视图"><button id="mapMode" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M2 5 9 3l6 2 7-2v16l-7 2-6-2-7 2ZM9 3v16m6-14v16"/></svg>地图</button><button id="listMode" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M8 5h13M8 12h13M8 19h13M3 5h.1M3 12h.1M3 19h.1" stroke-width="2.3"/></svg>列表</button></nav>
 <article id="detail" role="dialog" aria-labelledby="detail-name" hidden tabindex="-1"></article>
 <section id="sheet" aria-label="馆子清单">
+<button id="sheetHandle" type="button" aria-controls="collection" aria-expanded="false" hidden>
+  <span class="sheet-grip" aria-hidden="true"></span>
+  <span class="sheet-caption"><strong id="sheetCount">馆子清单</strong><span id="sheetHint">上滑展开</span></span>
+</button>
 <div id="collection">
 <div class="list-tools">
   <button id="nearest" type="button" hidden aria-haspopup="dialog" aria-controls="detail">
@@ -72,7 +77,7 @@
 </main>
 <div id="toast" role="status" hidden></div>
 <script src="config.js"></script>
-<script src="map-view.js?v=20261226a"></script>
-<script src="map-labels.js?v=20261226a"></script>
-<script src="app.js?v=20261226a"></script>
+<script src="map-view.js?v=20261226mobile"></script>
+<script src="map-labels.js?v=20261226mobile"></script>
+<script src="app.js?v=20261226mobile"></script>
 </body></html>

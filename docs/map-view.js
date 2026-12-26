@@ -22,13 +22,15 @@ const MapPlane = {
   // Give AMap a coarse viewport centre (~0.5 km grid). Keep the actual
   // position for the dot and straight-line distances in this page only.
   localView(position,points,width,height){
+    // Fixed radius, not just the nearest shop. Round the provider centre
+    // before applying a viewport-dependent vertical offset.
     const center=this.project(...position.map(v=>Math.round(v*200)/200));
-    const gap=p=>Math.max(Math.abs(center.x-p.x)/Math.max(24,width/2-62),
-      Math.abs(center.y-p.y)/Math.max(24,height/2-65));
-    const closest=closestTo(position,points);
-    const space=Math.max(gap(this.project(...position)),closest?gap(this.at(closest,0)):0);
-    const z=Math.max(3,Math.min(14,Math.floor(Math.log2(1/(256*space)))));
-    return {...center,z};
+    const actual=this.project(...position);
+    const rad=3000*this.scale(0)/(2*Math.PI*6378137*Math.cos(position[1]*Math.PI/180));
+    const room=Math.max(20,Math.min(width*.43,height*.37));
+    const offset=Math.max(Math.abs(center.x-actual.x),Math.abs(center.y-actual.y))*256;
+    const z=Math.max(3,Math.min(17,Math.floor(Math.log2(room/(rad+offset)))));
+    return {...center,x:center.x+Math.min(44,width*.11)/this.scale(z),y:center.y-Math.min(110,height*.36)/this.scale(z),z};
   },
   fit(points, width, height) {
     if (!points.length) return {...this.project(108.947,34.26),z:12};
@@ -82,11 +84,18 @@ class FoodMapView {
     this.range.className='shop-range';
     this.range.append(text('span','1 公里'));
     this.gestures();
+    this.viewWidth=host.clientWidth;
     this.resize=new ResizeObserver(()=>{
       if(!this.camera || !host.clientWidth || !host.clientHeight)return;
-      if(this.framed)this.move(this.around(this.framed));
-      else if(this.userView)this.move(this.localView());
-      else if(this.fit)this.move(this.bounds());
+      // Slide the sheet / resize the viewport in place. The existing embedded
+      // map keeps its centre and scale; reproject markers to the new geometry.
+      // Only a real width change (e.g. rotation) can require a new fit.
+      const width=host.clientWidth, widthChanged=width!==this.viewWidth;
+      this.viewWidth=width;
+      if(!widthChanged){this.paint();return}
+      if(this.framed)this.move(this.around(this.framed),180);
+      else if(this.userView)this.move(this.localView(),180);
+      else if(this.fit)this.move(this.bounds(),180);
       else this.paint();
     });
     this.resize.observe(host);
@@ -149,6 +158,10 @@ class FoodMapView {
       this.dot.hidden=Math.abs(dx)>w/2||Math.abs(dy)>h/2;
       this.dot.style.left=w/2+dx+'px';this.dot.style.top=h/2+dy+'px';
     }
+    if(this.here&&!this.beforePick){
+      const [dx,dy]=MapPlane.offset(this.here,c);
+      positionNearby(w/2+dx,h/2+dy,w,h);
+    }else $("#nearbyCard").hidden=true;
     if(this.shop){
       const [dx,dy]=MapPlane.offset(MapPlane.at(this.shop,0),c);
       const diameter=2*MapPlane.radiusPixels(this.shop.latitude,c.z);
@@ -157,6 +170,7 @@ class FoodMapView {
       css.left=w/2+dx+'px';css.top=h/2+dy+'px';
       this.range.firstChild.hidden=diameter<96;
       this.range.classList.toggle('inset',diameter>=96 && h-diameter<74);
+      const badge=this.range.firstChild;badge.classList.toggle('top-badge',w<=365||h<=230);
     }
     this.labels.position(({point})=>{
       const [dx,dy]=MapPlane.offset(point,c);
@@ -166,7 +180,10 @@ class FoodMapView {
   }
   frame(camera) {
     const src=MapPlane.url(camera,this.satellite);
-    if(this.current?.src===src)return this.current;
+    if(this.current?.src===src){
+      if(this.waiting&&this.waiting!==this.current){this.waiting.node.remove();this.waiting=null}
+      return this.current;
+    }
     if(this.waiting?.src===src)return this.waiting;
     this.waiting?.node.remove();
     const node=document.createElement('iframe');
@@ -176,7 +193,7 @@ class FoodMapView {
     node.tabIndex=-1;
     node.onload=()=>{
       entry.ready=true;
-      if(this.wanted===entry)this.swap(entry);
+      if(this.wanted===entry&&this.waiting===entry)this.swap(entry);
     };
     node.src=src;
     this.base.append(node);
@@ -191,6 +208,7 @@ class FoodMapView {
     this.current=entry;
     entry.node.classList.add('visible');
     this.host.removeAttribute('aria-busy');
+    this.host.classList.remove('base-slow');
     this.paint();
   }
   warm(shop){
@@ -208,7 +226,7 @@ class FoodMapView {
       if(next.ready)this.swap(next);
       else{
         this.host.setAttribute('aria-busy','true');
-        this.slow=setTimeout(()=>toast('底图载入较慢，门店信息仍可查看'),8000);
+        this.slow=setTimeout(()=>{this.host.classList.add('base-slow');toast('底图载入较慢，可切换列表查看门店')},8000);
       }
     };
     if(delay)this.pending=setTimeout(update,delay);else update();
@@ -218,7 +236,7 @@ class FoodMapView {
     if(n===z)return;
     this.fit=false;this.framed=null;this.userView=false;
     const d=1/MapPlane.scale(z)-1/MapPlane.scale(n);
-    this.move({x:x+dx*d,y:y+dy*d,z:n},85);
+    this.move({x:x+dx*d,y:y+dy*d,z:n},180);
   }
   gestures(){
     // The first finger can land on a marker and the second on the map.
@@ -226,7 +244,7 @@ class FoodMapView {
     this.listeners=new AbortController();
     const listen=(name,fn)=>surface.addEventListener(name,e=>{
       // A scroll inside the overflow list must not pan the underlying map.
-      if(!e.target.closest?.("#labelList"))fn(e);
+      if(!e.target.closest?.("#labelList,#nearbyCard"))fn(e);
     },
       {capture:true,passive:false,signal:this.listeners.signal});
     let origin,initial,latest,rect,dragged=false,dirty=false,usingTouch=false;
@@ -257,7 +275,7 @@ class FoodMapView {
         if(points.length>1)dragged=true;
       }else{
         origin=null;
-        if(dirty){dirty=false;this.move(this.camera,0,true)}
+        if(dirty){dirty=false;this.move(this.camera,180,true)}
       }
     };
     const track=points=>{
@@ -269,6 +287,7 @@ class FoodMapView {
       if(!dirty){
         this.fit=false;this.framed=null;this.userView=false;
         clearTimeout(this.pending);clearTimeout(this.slow);this.wanted=null;
+        if(this.waiting&&this.waiting!==this.current){this.waiting.node.remove();this.waiting=null}
       }
       latest=p;dragged=dirty=true;
       this.paint(true);

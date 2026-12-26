@@ -120,6 +120,7 @@ class MapLabels {
     this.watch.disconnect();
     this.watch.observe($("#originTools"));
     this.watch.observe($("#toast"));
+    this.watch.observe($("#nearbyCard"));
     this.watch.observe(this.layer);
     const counts=new Map();
     const names=shops.map(shop=>{
@@ -173,7 +174,7 @@ class MapLabels {
     // AMap branding and attribution along the lower edge.
     const obstacles=[{left:0,top:h-22,right:w,bottom:h},{left:0,top:h-35,right:156,bottom:h}];
     if(layer.closest("#embedded"))obstacles.push({left:0,top:0,right:144,bottom:50});
-    for(const el of document.querySelectorAll("#scene .controls,#originTools,.layers,.me,.shop-range span,#toast")){
+    for(const el of document.querySelectorAll("#scene .controls,#originTools,.layers,.me,.shop-range span,#toast,#nearbyCard")){
       if(el.offsetWidth)obstacles.push(rect(el));
     }
     const pins=new Set();
@@ -182,12 +183,18 @@ class MapLabels {
       const b=rect(item.pin),key=[b.left,b.top,b.right,b.bottom].join(",");
       if(!pins.has(key)){pins.add(key);obstacles.push(b)}
     }
-    this.missed=placeLabels(visible,w,h,obstacles,gap);
+    const maxNames=w<460?Math.max(4,Math.min(14,Math.floor(w*h/7500))):visible.length;
+    const ranked=visible.slice().sort((a,b)=>b.active-a.active||
+      (position?meters(position,a.shop)-meters(position,b.shop):Math.hypot(a.x-w/2,a.y-h/2)-Math.hypot(b.x-w/2,b.y-h/2)));
+    const primary=ranked.slice(0,maxNames),extra=ranked.slice(maxNames);
+    extra.forEach(item=>item.box=null);
+    this.missed=[...placeLabels(primary,w,h,obstacles,gap),...extra];
     // The list also works at identical coordinates, where zooming cannot
     // separate shops. Reserve its button only when necessary.
     if(this.missed.length){
-      obstacles.push({left:w-100,top:0,right:w,bottom:46});
-      this.missed=placeLabels(visible,w,h,obstacles,gap);
+      if(!$("#nearbyCard").hidden&&w<460)obstacles.push({left:0,top:h-95,right:100,bottom:h-44});
+      else obstacles.push({left:w-100,top:0,right:w,bottom:50});
+      this.missed=[...placeLabels(primary,w,h,obstacles,gap),...extra];
     }
     this.more.hidden=!this.missed.length;
     if(this.missed.length){

@@ -26,7 +26,7 @@ function match(r,q){
 function meters([lng,lat],r){
   if(!located(r))return Infinity;
   const d=Math.PI/180,a=Math.sin((r.latitude-lat)*d/2)**2+Math.cos(lat*d)*Math.cos(r.latitude*d)*Math.sin((r.longitude-lng)*d/2)**2;
-  return Math.round(12742000*Math.asin(Math.sqrt(Math.min(1,a))));
+  return 12742000*Math.asin(Math.sqrt(Math.min(1,a)));
 }
 function reviewURL(url){
   if(typeof url!=="string")return "";
@@ -35,7 +35,7 @@ function reviewURL(url){
     return u.protocol==="https:"&&["m.dianping.com","www.dianping.com","dianping.com"].includes(u.host)&&!u.username&&!u.password&&/^\/(shopinfo|shop)\/[a-zA-Z0-9]+\/?$/.test(u.pathname)?u.origin+u.pathname:"";
   }catch{return ""}
 }
-const route=r=>located(r)?"https://uri.amap.com/navigation?to="+r.longitude+","+r.latitude+","+encodeURIComponent(r.name)+"&mode=walk&coordinate=gaode&callnative=0&src=xianfoodmap":"";
+const route=r=>located(r)?"https://uri.amap.com/navigation?to="+r.longitude+","+r.latitude+","+encodeURIComponent(r.name)+"&mode=car&coordinate=gaode&callnative=0&src=xianfoodmap":"";
 const art=r=>r.name.includes("汤")?"soup":"bowl";
 function rank(r){
   const level=levels[r.rating];
@@ -74,15 +74,54 @@ function distance(r){
   const value=d<10?"直线不足 10 米":d<995?"直线约 "+Math.round(d/10)*10+" 米":straightKm(d);
   return manualOrigin?"距选点"+value.slice(2):value;
 }
+const NEAR_RADIUS=3000, NEAR_LIMIT=3;
+function nearbyTo(point,shops){
+  return shops.filter(located).map(shop=>({shop,d:meters(point,shop)}))
+    .filter(x=>x.d<=NEAR_RADIUS).sort((a,b)=>a.d-b.d||a.shop.id.localeCompare(b.shop.id)).slice(0,NEAR_LIMIT);
+}
+function nearbyDistance(d){
+  if(d<10)return "不足 10 米";
+  return d<1000?Math.round(d/10)*10+" 米":(d/1000).toFixed(1)+" 公里";
+}
 function renderNearest(){
-  // Always compare all mapped restaurants, even if the search is filtered.
-  const shop=position&&closestTo(position,all);
-  const button=$("#nearest");
-  button.hidden=!shop;
-  const label=manualOrigin?"距选点最近":"离你最近";
-  $("#nearestDistance").textContent=shop?label+" · "+straightKm(meters(position,shop)):"";
-  $("#nearestName").replaceChildren(shop?shopTitle("span",shop.name):"");
-  button.onclick=shop?()=>openCard(shop):null;
+  $("#nearest").hidden=true;
+  const el=$("#nearbyCard");
+  el.hidden=!position||list||!!selected||picking;
+  if(el.hidden)return;
+  const rows=nearbyTo(position,all);
+  el.querySelector("h2").textContent=manualOrigin?"选点附近 3 公里":"附近 3 公里美食";
+  el.querySelector(".nearby-results").replaceChildren(...rows.map(({shop,d})=>{
+    const b=text("button","","nearby-row");
+    b.dataset.shop=shop.id;
+    const metric=text("span","","nearby-metric");
+    metric.append(text("span","直线 "+nearbyDistance(d),"straight-distance"));
+    b.append(shopTitle("span",shop.name),metric);
+    b.onclick=()=>openCard(shop,true);
+    return b;
+  }));
+  el.querySelector(".nearby-note").textContent=rows.length?"按直线距离排序 · 点击查看详情":"3 公里内暂无已收录馆子";
+}
+function positionNearby(x,y,w,h){
+  const el=$("#nearbyCard");
+  if(!position||list||selected||picking||x<0||x>w||y<0||y>h){el.hidden=true;return}
+  el.hidden=false;
+  const cw=el.offsetWidth,ch=el.offsetHeight;
+  const controlLeft=w-62;
+  let left=Math.max(8,Math.min(w-cw-60,x-cw/2));
+  let top=y-ch-18;
+  // Near the upper edge or in a short landscape map, choose the best
+  // available side instead of letting the card clip or cover the location.
+  if(top<8){
+    if(y+18+ch<=h-66)top=y+18;
+    else if(x+18+cw<=controlLeft){left=x+18;top=Math.max(8,Math.min(h-ch-66,y-ch/2))}
+    else if(x-18-cw>=8){left=x-18-cw;top=Math.max(8,Math.min(h-ch-66,y-ch/2))}
+    else top=8;
+  }
+  const scene=$("#scene").getBoundingClientRect(),picker=$("#originTools").getBoundingClientRect();
+  if(picker.width&&left+cw>picker.left-scene.left&&left<picker.right-scene.left)
+    top=Math.min(top,picker.top-scene.top-ch-6);
+  top=Math.max(8,Math.min(h-ch-8,top));
+  el.style.left=left+"px";el.style.top=top+"px";
 }
 function place(r){
   const a=text("span","","sub");a.append(icon("pin"),r.address||"地址待核实");return a;
@@ -117,14 +156,7 @@ function row(r,group){
   if(!list&&r===focusShop)el.setAttribute("aria-current","location");
   el.append(food,info,icon("right"));
   el.onclick=()=>openCard(r);
-  if(!list&&located(r)){
-    el.onpointerenter=e=>{
-      clearTimeout(hoverTimer);
-      if(e.pointerType==="mouse")hoverTimer=setTimeout(()=>embeddedView?.warm(r),130);
-    };
-    el.onpointerleave=()=>clearTimeout(hoverTimer);
-    el.onpointerdown=()=>{clearTimeout(hoverTimer);embeddedView?.warm(r)};
-  }
+  // No speculative map requests when the user merely scrolls or touches a row.
   return el;
 }
 function action(title,url,type){
@@ -135,19 +167,24 @@ function action(title,url,type){
 function card(r){
   const pane=$("#detail"),close=text("button","");close.id="close";close.setAttribute("aria-label","关闭详情");close.append(icon("close-icon"));close.onclick=closeDetail;
   const name=shopTitle("h2",r.name);name.id="detail-name";
-  addTags(name,r);
-  const p=place(r);p.className="place";
-  const facts=(k,v,empty=false)=>{
-    const el=text("p","","facts");
-    el.append(text("span",k),typeof v==="string"?text("span",v,empty?"pending":""):v);
-    return el;
-  };
-  const links=text("div","","actions");links.append(action("高德导航",route(r),"loc"),action("大众点评",reviewURL(r.dianping_url),"right"));
-  const body=text("div","","card-info");
-  if(distance(r))body.append(facts("位置信息",distance(r)));
-  body.append(facts("推荐菜品",r.dishes.length?dishesOf(r):"待补充",!r.dishes.length),facts("个人评价",rank(r),!r.rating));
-  pane.replaceChildren(close,name,p,body,links);
-  if(!reviewURL(r.dianping_url))pane.append(text("p","点评链接待核实","extra"));
+  const summary=text("div","","detail-summary");
+  if(r.rating){
+    const stars=text("span","★".repeat(r.rating),"detail-stars");stars.style.color=tone(r);
+    stars.setAttribute("aria-hidden","true");
+    const rating=text("span",r.rating+" 星","detail-rating");
+    summary.append(stars,rating,text("span",levels[r.rating]?.note||"","detail-rating-note"));
+  }else summary.append(text("span","暂未评价","detail-rating-note"));
+  const value=distance(r);
+  const dist=text("p",value?(manualOrigin?value.replace(/^距选点/,"距选点 · 直线"):value):(!located(r)?"坐标待核实":"定位或选点后显示距离"),"detail-distance");
+  dist.prepend(icon("pin"));
+  const menu=text("section","","detail-menu");
+  menu.append(text("h3","必点推荐"),r.dishes.length?dishesOf(r):text("p","待补充","pending"));
+  const address=place(r);address.className="place detail-address";
+  const tags=text("div","","detail-tags");addTags(tags,r);tags.hidden=!tags.childNodes.length;
+  const body=text("div","","detail-content");body.append(name,summary,dist,menu,address,tags);
+  const links=text("div","","actions detail-actions");
+  links.append(action("高德导航",route(r),"loc"),action(reviewURL(r.dianping_url)?"大众点评":"点评待核实",reviewURL(r.dianping_url),"right"));
+  pane.replaceChildren(close,body,links);
 }
 function shortName(name){
   return name.replace(/[(（][^()（）]+[）)]$/u,"").trim()||name;
@@ -175,6 +212,7 @@ function marker(r,short=shortName(r.name)){
 let sdkLabels=null;
 function projectSDK(){
   if(!sdkLabels)return;
+  if(position){const here=map.lngLatToContainer(position),pane=$("#scene");positionNearby(here.getX(),here.getY(),pane.clientWidth,pane.clientHeight)}
   sdkLabels.position(({shop})=>{
     const p=map.lngLatToContainer([shop.longitude,shop.latitude]);
     return [p.getX(),p.getY()];
@@ -184,13 +222,13 @@ function drawMap(results,mode){
   const points=results.filter(located);
   if(selected&&located(selected)&&!points.includes(selected))points.push(selected);
   const status=$("#mapStatus");
-  status.hidden=points.length>0;
+  status.hidden=points.length>0||!!position;
   if(!points.length)status.textContent=failed?"清单加载失败，请刷新重试":results.length?"门店坐标待核实":"暂无匹配的门店";
-  $(".controls").hidden=!points.length;
+  $(".controls").hidden=!points.length&&!position;
   if(!points.length)$("#moreLabels").hidden=true;
   if(!map){
-    $("#embedded").hidden=!points.length;
-    if(!points.length)return;
+    $("#embedded").hidden=!points.length&&!position;
+    if(!points.length&&!position)return;
     embeddedView??=new FoodMapView($("#embedded"));
     embeddedView.draw(points,focusShop,mode,selected===focusShop && !!selected,position,manualOrigin);
     return;
@@ -218,6 +256,7 @@ function drawMap(results,mode){
     map.setZoomAndCenter(z,[focusShop.longitude,focusShop.latitude],true);
   }
   else if(mode==="fit"&&marks.length)map.setFitView(marks,true,[65,62,65,62],17);
+  if(mode==="locate"&&position){const pane=$("#amap");const camera=MapPlane.localView(position,all.filter(located),pane.clientWidth,pane.clientHeight);map.setZoomAndCenter(camera.z,MapPlane.center(camera),true)}
   projectSDK();
 }
 function resultRows(results){
@@ -238,10 +277,64 @@ function resultRows(results){
   }
   return sections;
 }
+const compactSheet=matchMedia("(max-width:759px) and (min-height:491px)");
+let sheetExpanded=false;
+function syncSheet(){
+  const handle=$("#sheetHandle");
+  handle.hidden=!compactSheet.matches||list;
+  document.body.classList.toggle("sheet-expanded",sheetExpanded&&compactSheet.matches&&!list);
+  handle.setAttribute("aria-expanded",String(sheetExpanded));
+  $("#sheetHint").textContent=sheetExpanded?"下滑收起":"上滑展开";
+}
+function setSheetExpanded(expanded){
+  sheetExpanded=!!expanded;
+  if(!expanded)$("#sheet").scrollTop=0;
+  syncSheet();
+  if(map&&!list){requestAnimationFrame(()=>{map.resize();projectSDK()})}
+}
+compactSheet.addEventListener("change",syncSheet);
+const handle=$("#sheetHandle");
+let handleStart=null,suppressHandleClick=false;
+handle.addEventListener("pointerdown",e=>{
+  handleStart={id:e.pointerId,y:e.clientY};suppressHandleClick=false;
+  handle.setPointerCapture(e.pointerId);
+});
+handle.addEventListener("pointerup",e=>{
+  if(handleStart?.id!==e.pointerId)return;
+  const dy=e.clientY-handleStart.y;handleStart=null;
+  if(Math.abs(dy)>=24){suppressHandleClick=true;setSheetExpanded(dy<0)}
+});
+handle.addEventListener("pointercancel",()=>{handleStart=null});
+handle.addEventListener("click",()=>{
+  if(suppressHandleClick){suppressHandleClick=false;return}
+  setSheetExpanded(!sheetExpanded);
+});
+handle.addEventListener("keydown",e=>{
+  if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();setSheetExpanded(e.key==="ArrowUp")}
+});
+const sheet=$("#sheet");
+let sheetGesture=null;
+sheet.addEventListener("touchstart",e=>{
+  if(!compactSheet.matches||list||handle.contains(e.target)||e.touches.length!==1){sheetGesture=null;return}
+  const t=e.touches[0];sheetGesture={x:t.clientX,y:t.clientY,atTop:sheet.scrollTop<=1};
+},{passive:true});
+sheet.addEventListener("touchend",e=>{
+  if(!sheetGesture)return;
+  const t=e.changedTouches[0],dy=t.clientY-sheetGesture.y,dx=t.clientX-sheetGesture.x;
+  if(Math.abs(dy)>45&&Math.abs(dy)>Math.abs(dx)*1.4){
+    if(!sheetExpanded&&dy<0)setSheetExpanded(true);
+    else if(sheetExpanded&&dy>0&&sheetGesture.atTop)setSheetExpanded(false);
+  }
+  sheetGesture=null;
+},{passive:true});
+sheet.addEventListener("touchcancel",()=>{sheetGesture=null},{passive:true});
+syncSheet();
 function render(mode="keep"){
   clearTimeout(hoverTimer);
   const results=shown();
   const searching=!!$("#query").value.trim();
+  $("#sheetCount").textContent=(searching?"搜索结果 ":"")+results.length+" 家馆子";
+  syncSheet();
   $("#searchSummary").hidden=!searching;
   $("#count").textContent=searching?results.length+" 家":"";
   $("#near").classList.toggle("selected",near);
@@ -267,6 +360,7 @@ function setURL(shop,push=false){
 }
 function setMode(isList){
   list=isList;document.body.classList.toggle("list",list);
+  syncSheet();
   $("#mapMode").setAttribute("aria-pressed",String(!list));$("#listMode").setAttribute("aria-pressed",String(list));
   if(!list)map?.resize();
 }
@@ -275,12 +369,12 @@ function showCard(shop){
   focusShop=located(shop)?shop:null;
   if(focusShop&&list)setMode(false);
   render(focusShop?"focus":"keep");
-  $("#detail").scrollTop=0;
+  $("#detail .detail-content").scrollTop=0;
   $("#detail").focus({preventScroll:true});
 }
-function openCard(shop){
+function openCard(shop,fromNearby=false){
   const push=!selected;
-  if(push)returnView={list,top:$("#sheet").scrollTop,id:shop.id};
+  if(push)returnView={list,top:$("#sheet").scrollTop,id:shop.id,fromNearby,sheetExpanded};
   setURL(shop,push);
   showCard(shop);
 }
@@ -294,10 +388,11 @@ function dismissCard(){
   selected=returnView=null;
   if(origin?.list){focusShop=null;setMode(true)}
   const filteredOut=previous&&!match(previous,$("#query").value);
-  if(filteredOut)focusShop=null;
-  render(filteredOut?"fit":"keep");
-  if(origin?.list)$("#sheet").scrollTop=origin.top;
-  if(filteredOut)$("#nearest").focus({preventScroll:true});
+  if(filteredOut||origin?.fromNearby)focusShop=null;
+  render(origin?.fromNearby&&position?"locate":filteredOut?"fit":"keep");
+  if(origin){if(!origin.list)setSheetExpanded(!!origin.sheetExpanded);$("#sheet").scrollTop=origin.top;}
+  if(origin?.fromNearby)$("#nearbyCard button")?.focus({preventScroll:true});
+  else if(filteredOut)$("#query").focus({preventScroll:true});
   else if(previous)returnFocus(origin?.list?all.find(r=>r.id===origin.id)||previous:previous);
 }
 function closeDetail(){
@@ -364,7 +459,7 @@ function originMarker(){
 function applyOrigin(coords,manual,center,sort,message){
   locationStatus();
   position=coords;manualOrigin=manual;near=true;
-  if(center){selected=focusShop=returnView=null;setURL(null)}
+  if(center){selected=focusShop=returnView=null;setURL(null);setSheetExpanded(false)}
   originMarker();
   render(center?"locate":"keep");
   if(center&&map){
@@ -374,9 +469,7 @@ function applyOrigin(coords,manual,center,sort,message){
     map.setZoomAndCenter(camera.z,MapPlane.center(camera),true);
   }
   if(center||sort)$("#sheet").scrollTop=0;
-  const closest=closestTo(position,all);
-  const feedback=closest?closest.name+(manual?" 距选点最近，":" 离你最近，")+straightKm(meters(position,closest)):"暂无已核实坐标的馆子";
-  toast(message?feedback+"。"+message:feedback);
+  if(message)toast(message);else {clearTimeout(timer);$("#toast").hidden=true;}
 }
 function clearOrigin(){
   position=null;manualOrigin=near=false;
@@ -397,6 +490,7 @@ function beginPicker(){
   else embeddedView.beginPick();
   document.body.classList.add("picking");
   $("#pointPanel").hidden=false;
+  $("#nearbyCard").hidden=true;
   $("#clearPoint").hidden=!manualOrigin;
   if(map)map.resize();
   $("#usePoint").focus({preventScroll:true});
@@ -411,6 +505,7 @@ function leavePicker(restore){
     if(restore&&previousCamera)map.setZoomAndCenter(previousCamera.zoom,previousCamera.center,true);
     previousCamera=null;
   }else embeddedView.endPick(restore);
+  if(restore){renderNearest();if(map)projectSDK();else embeddedView?.paint();}
   $("#pickLocation").focus({preventScroll:true});
 }
 $("#pickLocation").onclick=beginPicker;
