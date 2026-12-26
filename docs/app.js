@@ -149,7 +149,10 @@ function card(r){
   pane.replaceChildren(close,name,p,body,links);
   if(!reviewURL(r.dianping_url))pane.append(text("p","点评链接待核实","extra"));
 }
-function marker(r){
+function shortName(name){
+  return name.replace(/[(（][^()（）]+[）)]$/u,"").trim()||name;
+}
+function marker(r,short=shortName(r.name)){
   const active=r===focusShop;
   const btn=text("button","","marker"+(active?" active":""));
   btn.setAttribute("aria-label","查看"+r.name+"详情");
@@ -158,8 +161,7 @@ function marker(r){
   btn.setAttribute("aria-controls","detail");
   btn.setAttribute("aria-expanded",String(selected===r));
   const i=text("i","");i.append(icon(art(r)));btn.style.setProperty("--tone",tone(r));
-  const short=r.name.split(/[（(]/)[0].replace("·","").replace("觅味馆","").replace("腊牛肉夹馍","");
-  const label=active?shopTitle("b",r.name):text("b",short.length>10?short.slice(0,9)+"…":short);
+  const label=active?shopTitle("b",r.name):text("b",short);
   if(active){
     const shortLabel=text("span",short,"compact-name");
     const fullLabel=text("span","","full-name");
@@ -170,6 +172,14 @@ function marker(r){
   btn.onclick=e=>{e.stopPropagation();openCard(r)};
   return btn;
 }
+let sdkLabels=null;
+function projectSDK(){
+  if(!sdkLabels)return;
+  sdkLabels.position(({shop})=>{
+    const p=map.lngLatToContainer([shop.longitude,shop.latitude]);
+    return [p.getX(),p.getY()];
+  });
+}
 function drawMap(results,mode){
   const points=results.filter(located);
   if(selected&&located(selected)&&!points.includes(selected))points.push(selected);
@@ -177,6 +187,7 @@ function drawMap(results,mode){
   status.hidden=points.length>0;
   if(!points.length)status.textContent=failed?"清单加载失败，请刷新重试":results.length?"门店坐标待核实":"暂无匹配的门店";
   $(".controls").hidden=!points.length;
+  if(!points.length)$("#moreLabels").hidden=true;
   if(!map){
     $("#embedded").hidden=!points.length;
     if(!points.length)return;
@@ -186,8 +197,12 @@ function drawMap(results,mode){
   }
   if(sdkCircle){sdkCircle.setMap(null);sdkCircle=null}
   if(marks.length)map.remove(marks);
+  if(sdkLabels){
+    sdkLabels.layer.classList.toggle("nearby",!!selected);
+    sdkLabels.reset(points);
+  }
   marks=points.map(r=>new AMap.Marker({
-    position:[r.longitude,r.latitude],content:marker(r),anchor:"bottom-center",title:r.name,
+    position:[r.longitude,r.latitude],content:sdkLabels?text("span",""):marker(r),anchor:"center",title:r.name,
     zIndex:r===focusShop?150:100
   }));
   if(marks.length)map.add(marks);
@@ -202,7 +217,8 @@ function drawMap(results,mode){
     const {z}=MapPlane.nearby(focusShop,pane.clientWidth,pane.clientHeight);
     map.setZoomAndCenter(z,[focusShop.longitude,focusShop.latitude],true);
   }
-  else if(mode==="fit"&&marks.length)map.setFitView(marks,true,[105,75,80,75],17);
+  else if(mode==="fit"&&marks.length)map.setFitView(marks,true,[65,62,65,62],17);
+  projectSDK();
 }
 function resultRows(results){
   // The map and distance-first view keep the global order.
@@ -327,7 +343,7 @@ document.addEventListener("keydown",e=>{
     }
     return;
   }
-  if(e.key!=="Escape")return;
+  if(e.key!=="Escape"||$("#labelList").open)return;
   if(selected)closeDetail();else if(focusShop)resetView();
 });
 $("#plus").onclick=()=>map?map.zoomIn():embeddedView?.zoom(1);
@@ -525,6 +541,13 @@ function startMap(){
         originMarker();
         embeddedView?.destroy();embeddedView=null;
         $("#embedded").hidden=true;$("#locate").hidden=false;
+        if(map.lngLatToContainer){
+          const layer=text("div","","pins");
+          layer.setAttribute("role","group");layer.setAttribute("aria-label","地图上的馆子");
+          $("#scene").append(layer);
+          sdkLabels=new MapLabels(layer);
+          for(const event of ["mapmove","zoomchange","resize","moveend"])map.on(event,projectSDK);
+        }
         $("#plus").disabled=$("#minus").disabled=false;
         render(focusShop?"focus":"fit");
       });

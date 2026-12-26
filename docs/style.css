@@ -138,33 +138,63 @@ body:not(.list) main:has(#detail:not([hidden])){background:#f0f5f8}
 }
 #toast{position:fixed;z-index:99;bottom:calc(26px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#143d50f5;box-shadow:var(--shadow);padding:12px 18px;color:white;border-radius:15px;width:max-content;max-width:90vw;font-size:.9rem;text-align:center;pointer-events:none}
 .empty{text-align:center;padding:24px 0;color:var(--muted)}
-.marker{display:flex;flex-direction:column;gap:6px;pointer-events:auto;align-items:center;filter:drop-shadow(0 2px 4px #22323c33);font-size:14px;white-space:nowrap;padding-bottom:6px}
 .shop-range{position:absolute;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;
   border:1.5px solid #407ba6b8;background:#89cff022;box-shadow:0 0 0 1px #ffffff60}
 .shop-range span{position:absolute;left:50%;bottom:0;transform:translate(-50%,50%);white-space:nowrap;
   font-weight:600;font-size:12px;line-height:1.5;color:var(--accent);padding:1px 8px;border-radius:12px;
   background:#fffffff5;border:1px solid var(--primary);box-shadow:0 1px 4px #143d5022}
-.pins.nearby .marker:not(.active){width:34px;height:34px;transform:translate(-50%,-50%);padding:0}
-.pins.nearby .marker:not(.active) b,.pins.nearby .marker:not(.active) svg{display:none}
-.pins.nearby .marker:not(.active) i{width:16px;height:16px;border:2px solid #fff;border-radius:50%;transform:none}
 .shop-range.inset span{bottom:20px}
-.pins.nearby .marker.active{pointer-events:none;gap:7px}
-.pins.nearby .marker.active i,.pins.nearby .marker.active b{pointer-events:auto}
-.pins.nearby .marker.active b{font-size:18px;padding:6px 10px}
-.pins.nearby.tiny .marker.active b{display:none}
-.pins .marker{position:absolute;transform:translate(-50%,-100%)}
-.marker b{background:white;padding:7px 10px;border-radius:10px;font-weight:600;color:#23313b;line-height:1.38;transform:translateX(var(--shift,0px))}
-.marker i{display:grid;place-items:center;border:3px solid white;border-radius:50% 50% 50% 5px;background:var(--tone);width:38px;height:38px;transform:rotate(-45deg);color:white}
-.marker i svg{transform:rotate(45deg);width:21px;height:21px}
-.marker.active{z-index:5;gap:10px}
-.marker.active i{box-shadow:0 0 0 5px #89cff080;width:44px;height:44px}
-.marker.active b{font-size:19px;font-weight:680;white-space:normal;max-width:min(310px,78vw);padding:10px 13px;border-radius:14px;color:var(--accent);width:max-content;text-align:center}
-.marker .compact-name{display:none}
-.marker.below{flex-direction:column-reverse;transform:translate(-50%,-5px);padding:6px 0 0}
-.marker.below i{transform:rotate(135deg)}.marker.below i svg{transform:rotate(-135deg)}
-.marker:hover b{color:var(--accent);background:var(--selected)}
+/* No stacking contexts on individual buttons. The leaders sit behind
+   every pin, and all names sit above them in their own clear rectangles. */
+.pins{--label:13px;--line-height:17px;--pad:4px 7px;--dot:13px;--pin:40px}
+.pins .marker{display:block;position:absolute;width:20px;height:20px;margin:-10px;
+  pointer-events:none;text-align:center;white-space:normal;outline:0}
+.pins .marker:before{content:"";position:absolute;top:calc(50% - .65px);left:50%;z-index:1;
+  height:1.3px;width:var(--line);transform-origin:0 50%;transform:rotate(var(--angle));
+  background:#48657bcd;box-shadow:0 0 0 .65px #ffffffbc}
+.marker b,.marker i{display:block;position:absolute;pointer-events:auto}
+.marker b{margin:10px 0 0 10px;z-index:5;width:max-content;max-width:min(13.5em,72vw);text-wrap:balance;
+  padding:var(--pad);background:#fff;border-radius:7px;color:#233e50;font-size:var(--label);
+  line-height:var(--line-height);font-weight:600;overflow-wrap:anywhere;
+  box-shadow:0 0 0 1px #2b4c6329,0 1px 3px #233f5333}
+.marker.folded b{visibility:hidden;pointer-events:none}
+.marker.folded:before,.marker:not(.active) svg,.marker .compact-name{display:none}
+.marker i{z-index:2;left:50%;top:50%;transform:translate(-50%,-50%);width:var(--dot);height:var(--dot);
+  border-radius:50%;border:2px solid #fff;background:var(--tone);box-shadow:0 1px 3px #18364752}
+.marker i:after{content:"";position:absolute;inset:-6px}
+.marker.active i{display:grid;place-items:center;z-index:3;transform:translate(-50%,calc(-100% - 6px)) rotate(-45deg);
+  border-radius:50% 50% 50% 5px;color:white;width:var(--pin);height:var(--pin);border:3px solid #fff;
+  box-shadow:0 0 0 4px #89cff080,0 2px 4px #22323c33}
+.marker.active i svg{transform:rotate(45deg);width:21px;height:21px}
+.marker.active.below i{transform:translate(-50%,6px) rotate(135deg)}
+.marker.active.below i svg{transform:rotate(-135deg)}
+.marker.active b{z-index:6;font-size:17px;line-height:1.35;font-weight:680;max-width:min(290px,72vw);
+  padding:6px 10px;border-radius:11px;color:var(--accent)}
+.marker:hover b,.marker:focus-visible b{color:var(--accent);background:var(--selected);outline:1.5px solid var(--focus)}
+.pins .marker:is(:hover,:focus-visible):before{background:var(--accent);height:2px;z-index:3}
+.marker:is(:hover,:focus-visible) i{z-index:4;box-shadow:0 0 0 3px #89cff0bd}
+.marker.folded:focus-visible i{outline:3px solid var(--focus)}
 @media(prefers-reduced-motion:no-preference){.marker.active b{animation:emphasize .2s ease-out}@keyframes emphasize{from{scale:.87;opacity:.55}to{scale:1;opacity:1}}}
-@media(max-width:380px){.marker{font-size:13px}.marker b{padding:6px 8px}.marker.active b{font-size:17px}}
+.pins:is(.nearby,.compact) .active .full-name{display:none}
+.pins:is(.nearby,.compact) .active .compact-name{display:inline}
+@media(max-width:900px){.pins{--label:12px;--line-height:16px;--pad:2px 4px;--dot:10px}}
+.pins.compact{--pin:34px}
+.pins.compact .marker.active b{padding:5px 8px;font-size:16px}
+.pins.tight{--label:11px;--line-height:14px;--pad:2px 3px;--dot:10px;--pin:32px}
+.pins.tight .marker.active b{font-size:15px;padding:4px 7px}
+@media(min-height:491px) and (max-width:759px){
+  body:not(.list) main #sheet{max-height:clamp(94px, 100% - 352px, 43%)}
+}
+.more-labels{position:absolute;z-index:6;right:8px;top:8px;min-width:68px;max-width:90px;height:34px;
+  padding:0 10px;white-space:nowrap;color:var(--ink);font-size:13px;font-weight:600;background:var(--secondary);
+  border-radius:18px;box-shadow:var(--shadow)}
+#labelList{width:min(360px,92vw);max-height:65dvh;border:none;padding:0 16px 8px;border-radius:16px;color:var(--ink);overscroll-behavior:contain}
+#labelList::backdrop{background:#122b4044}
+#labelList header{display:flex;position:sticky;top:0;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;box-shadow:none}
+#labelList header button{width:34px;height:34px;background:#f1f4f5;border-radius:50%}
+#labelList div button{width:100%;padding:12px 0;min-height:46px;border-top:1px solid #e6ecf0;
+  text-align:left;justify-content:space-between;font-size:15px;overflow-wrap:anywhere}
+#labelList div svg{width:16px;height:16px;color:var(--accent)}
 .me{width:20px;height:20px;border:3px solid white;background:#287cec;box-shadow:0 0 0 14px #247ae62b;border-radius:50%}
 @media(min-width:760px){body:not(.list) main{display:grid;grid-template-columns:min(40vw,390px) 1fr;grid-template-rows:66px minmax(0,1fr) auto;padding:0}
 body:not(.list) #scene{grid-column:2;grid-row:1/3;border-left:1px solid #edf1f4}
@@ -176,12 +206,6 @@ header{display:flex;align-items:center;gap:30px;padding:16px 25px}.brand{margin:
 
 @media(max-height:620px) and (max-width:759px){body:not(.list) main{padding-top:52px}body:not(.list) #sheet{max-height:39%}#searchSummary{min-height:38px}}
 
-.pins:is(.nearby,.compact) .active .full-name{display:none}
-.pins:is(.nearby,.compact) .active .compact-name{display:inline}
-.pins.compact .marker.active{gap:5px}
-.pins.compact .marker.active b{padding:6px 10px;font-size:17px}
-.pins.compact .marker.active i{width:36px;height:36px}
-@media(max-height:650px) and (max-width:759px){.pins.compact .marker.active b{font-size:16px;padding-block:4px}.pins.compact .marker.active i{width:32px;height:32px}}
 @media(max-height:490px) and (max-width:759px){body:not(.list) header{display:flex;gap:10px;align-items:center}body:not(.list) .brand{margin:0}body:not(.list) .brand h1,body:not(.list) .brand span{display:none}body:not(.list) #share{margin:0}body:not(.list) .search{flex:1;min-width:0}body:not(.list) main{display:grid;grid-template-columns:40% 60%;grid-template-rows:52px 1fr;padding:0}body:not(.list) #scene{grid-column:2;grid-row:1/3}body:not(.list) #sheet{grid-column:1;grid-row:2;max-height:none}body:not(.list) nav{width:calc(40% - 20px);left:10px;right:auto}nav button{padding-inline:4px}}
 
 /* Keep the alternative available even when the browser never responds. */
@@ -197,7 +221,7 @@ header{display:flex;align-items:center;gap:30px;padding:16px 25px}.brand{margin:
 }
 .me.chosen{background:var(--ink);border-radius:6px;box-shadow:0 0 0 7px #89cff066,0 1px 5px #2132463d}
 body.picking:not(.list) main{display:flex;padding:0}
-body.picking :is(header,nav,#sheet,#detail,#locate,#originTools,.pins,.marker,.shop-range,.me){display:none!important}
+body.picking :is(header,nav,#sheet,#detail,#locate,#originTools,#moreLabels,.pins,.marker,.shop-range,.me){display:none!important}
 body.picking #scene{border:none}
 body.picking #pointTarget{position:absolute;z-index:5;display:block;left:50%;top:50%;width:0;height:0;pointer-events:none}
 #pointTarget:before{content:"";position:absolute;left:-5px;top:-5px;width:6px;height:6px;background:var(--ink);border:2px solid #fff;box-shadow:0 0 0 5px #89cff066;border-radius:50%}

@@ -39,10 +39,14 @@ const MapPlane = {
       west=Math.min(west,x);east=Math.max(east,x);
       north=Math.min(north,y);south=Math.max(south,y);
     }
-    const w=Math.max(width*.72,width-168),h=Math.max(height*.35,height-210);
+    const w=Math.max(width*.72,width-124),h=Math.max(height*.5,height-94);
     const k=Math.min(w/(east-west),h/(south-north));
     const z=Math.max(3,Math.min(17,Math.floor(Math.log2(k/256))));
-    return {x:(west+east)/2,y:(north+south)/2,z};
+    // The bottom toolbar takes more space than the top edge on short phones.
+    // Only the overview is padded. The 1 km view still centres on the shop.
+    const margin=(height-(south-north)*this.scale(z))/2;
+    const shift=Math.max(0,Math.min(margin-29,77-margin));
+    return {x:(west+east)/2,y:(north+south)/2+shift/this.scale(z),z};
   },
   offset(point, camera) {
     const s=this.scale(camera.z);
@@ -65,6 +69,7 @@ class FoodMapView {
     this.base=host.querySelector('.base');
     this.pins=host.querySelector('.pins');
     this.pad=host.querySelector('.pan');
+    this.labels=new MapLabels(this.pins);
     this.points=[];
     this.waiting=null;
     this.satellite=false;
@@ -110,10 +115,9 @@ class FoodMapView {
     this.here=position?MapPlane.project(...position):null;
     if(mode!=='keep'||!this.here)this.userView=false;
     this.points=points;
-    this.items=points.map(shop=>({node:marker(shop),point:MapPlane.at(shop,0)}));
+    this.labels.reset(points);
     this.shop=withRange?focus:null;
     this.pins.classList.toggle('nearby',!!this.shop);
-    this.pins.replaceChildren(...this.items.map(o=>o.node));
     if(this.here)this.pins.append(this.dot);
     if(this.shop)this.pins.prepend(this.range);
     else this.framed=null;
@@ -133,8 +137,6 @@ class FoodMapView {
     const {clientWidth:w,clientHeight:h}=this.host;
     if(!w || !h)return;
     const c=this.camera;
-    this.pins.classList.toggle('compact',h<365);
-    this.pins.classList.toggle('tiny',h<235);
     if(this.current){
       const [dx,dy]=MapPlane.offset(this.current.camera,c);
       const scale=2**(c.z-this.current.camera.z);
@@ -156,15 +158,10 @@ class FoodMapView {
       this.range.firstChild.hidden=diameter<96;
       this.range.classList.toggle('inset',diameter>=96 && h-diameter<74);
     }
-    for(const {node,point} of this.items){
-      const [x,y]=MapPlane.offset(point,c),left=w/2+x,top=h/2+y;
-      node.hidden=left<0||left>w||top<0||top>h-20;
-      if(node.hidden)continue;
-      node.style.left=left+'px';node.style.top=top+'px';
-      node.classList.toggle('below',top<(h<235?46:h<365?99:141));
-      const space=node.querySelector('b').offsetWidth/2+6;
-      node.style.setProperty('--shift', (Math.max(space-left,Math.min(0,w-left-space)))+'px');
-    }
+    this.labels.position(({point})=>{
+      const [dx,dy]=MapPlane.offset(point,c);
+      return [w/2+dx,h/2+dy];
+    });
     $('#plus').disabled=c.z>=20;$('#minus').disabled=c.z<=3;
   }
   frame(camera) {
@@ -227,7 +224,10 @@ class FoodMapView {
     // The first finger can land on a marker and the second on the map.
     const pad=this.pad, surface=this.host.parentElement, pointers=new Map();
     this.listeners=new AbortController();
-    const listen=(name,fn)=>surface.addEventListener(name,fn,
+    const listen=(name,fn)=>surface.addEventListener(name,e=>{
+      // A scroll inside the overflow list must not pan the underlying map.
+      if(!e.target.closest?.("#labelList"))fn(e);
+    },
       {capture:true,passive:false,signal:this.listeners.signal});
     let origin,initial,latest,rect,dragged=false,dirty=false,usingTouch=false;
     const sample=([a,b=a])=>({
@@ -290,8 +290,9 @@ class FoodMapView {
     // Keep mouse, pen and pointer-only devices working without handling a touch twice.
     listen('pointerdown',e=>{
       if(!this.camera||e.button!==0||usingTouch)return;
-      if(e.pointerType==='mouse'&&e.target!==pad){dragged=false;return}
-      if(e.target===pad && e.isTrusted)pad.setPointerCapture(e.pointerId);
+      if(e.pointerType==='mouse'&&e.target!==pad&&!e.target.closest?.('.marker')){dragged=false;return}
+      if(e.isTrusted && e.pointerType==='mouse')e.target.setPointerCapture(e.pointerId);
+      else if(e.target===pad && e.isTrusted)pad.setPointerCapture(e.pointerId);
       pointers.set(e.pointerId,e);contacts([...pointers.values()]);
     });
     listen('pointermove',e=>{
@@ -327,7 +328,7 @@ class FoodMapView {
   destroy(){
     this.listeners.abort();
     clearTimeout(this.pending);clearTimeout(this.slow);
-    this.resize.disconnect();this.host.hidden=true;this.host.replaceChildren();
+    this.labels.destroy();this.resize.disconnect();this.host.hidden=true;this.host.replaceChildren();
   }
 }
 
