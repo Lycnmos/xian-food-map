@@ -23,14 +23,14 @@ const MapPlane = {
   // position for the dot and straight-line distances in this page only.
   localView(position,points,width,height){
     // Fixed radius, not just the nearest shop. Round the provider centre
-    // before applying a viewport-dependent vertical offset.
+    // to avoid sending precise coordinates to the embedded map.
     const center=this.project(...position.map(v=>Math.round(v*200)/200));
     const actual=this.project(...position);
     const rad=3000*this.scale(0)/(2*Math.PI*6378137*Math.cos(position[1]*Math.PI/180));
     const room=Math.max(20,Math.min(width*.43,height*.37));
     const offset=Math.max(Math.abs(center.x-actual.x),Math.abs(center.y-actual.y))*256;
     const z=Math.max(3,Math.min(17,Math.floor(Math.log2(room/(rad+offset)))));
-    return {...center,x:center.x+Math.min(44,width*.11)/this.scale(z),y:center.y-Math.min(110,height*.36)/this.scale(z),z};
+    return {...center,z};
   },
   fit(points, width, height) {
     if (!points.length) return {...this.project(108.947,34.26),z:12};
@@ -158,10 +158,6 @@ class FoodMapView {
       this.dot.hidden=Math.abs(dx)>w/2||Math.abs(dy)>h/2;
       this.dot.style.left=w/2+dx+'px';this.dot.style.top=h/2+dy+'px';
     }
-    if(this.here&&!this.beforePick){
-      const [dx,dy]=MapPlane.offset(this.here,c);
-      positionNearby(w/2+dx,h/2+dy,w,h);
-    }else $("#nearbyCard").hidden=true;
     if(this.shop){
       const [dx,dy]=MapPlane.offset(MapPlane.at(this.shop,0),c);
       const diameter=2*MapPlane.radiusPixels(this.shop.latitude,c.z);
@@ -175,7 +171,7 @@ class FoodMapView {
     this.labels.position(({point})=>{
       const [dx,dy]=MapPlane.offset(point,c);
       return [w/2+dx,h/2+dy];
-    });
+    },c.z);
     $('#plus').disabled=c.z>=20;$('#minus').disabled=c.z<=3;
   }
   frame(camera) {
@@ -234,6 +230,7 @@ class FoodMapView {
   zoom(step, dx=0, dy=0) {
     const {x,y,z}=this.camera,n=Math.min(20,Math.max(3,z+step));
     if(n===z)return;
+    exploreMap();
     this.fit=false;this.framed=null;this.userView=false;
     const d=1/MapPlane.scale(z)-1/MapPlane.scale(n);
     this.move({x:x+dx*d,y:y+dy*d,z:n},180);
@@ -242,10 +239,7 @@ class FoodMapView {
     // The first finger can land on a marker and the second on the map.
     const pad=this.pad, surface=this.host.parentElement, pointers=new Map();
     this.listeners=new AbortController();
-    const listen=(name,fn)=>surface.addEventListener(name,e=>{
-      // A scroll inside the overflow list must not pan the underlying map.
-      if(!e.target.closest?.("#labelList,#nearbyCard"))fn(e);
-    },
+    const listen=(name,fn)=>surface.addEventListener(name,fn,
       {capture:true,passive:false,signal:this.listeners.signal});
     let origin,initial,latest,rect,dragged=false,dirty=false,usingTouch=false;
     const sample=([a,b=a])=>({
@@ -275,7 +269,7 @@ class FoodMapView {
         if(points.length>1)dragged=true;
       }else{
         origin=null;
-        if(dirty){dirty=false;this.move(this.camera,180,true)}
+        if(dirty){dirty=false;this.move(this.camera,180,true);exploreMap()}
       }
     };
     const track=points=>{

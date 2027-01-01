@@ -3,7 +3,7 @@
 // All rectangles use CSS pixels relative to the map. Never move a shop's
 // geographic anchor. Only the title and its leader can change position.
 function placeLabels(items,width,height,obstacles,gap) {
-  const order=items.slice().sort((a,b)=>b.active-a.active||b.w-a.w||a.id.localeCompare(b.id));
+  const order=items.slice().sort((a,b)=>b.active-a.active||Number(b.priority)-Number(a.priority)||b.w-a.w||a.id.localeCompare(b.id));
   // A wide name can fill the only good slot of a neighbour. On crowded
   // maps, try the obstructed names earlier and keep the shortest solution.
   let bestCost=Infinity,bestBoxes;
@@ -14,7 +14,7 @@ function placeLabels(items,width,height,obstacles,gap) {
       bestBoxes=items.map(item=>item.box);
       bestCost=cost;
     }
-    order.sort((a,b)=>b.active-a.active||(pass===0?a.y-b.y:pass===1?b.x-a.x:b.penalty-a.penalty));
+    order.sort((a,b)=>b.active-a.active||Number(b.priority)-Number(a.priority)||(pass===0?a.y-b.y:pass===1?b.x-a.x:b.penalty-a.penalty));
   }
   items.forEach((item,i)=>item.box=bestBoxes[i]);
   return items.filter(item=>!item.box);
@@ -99,28 +99,12 @@ function packLabels(order,width,height,obstacles,gap) {
 class MapLabels {
   constructor(layer) {
     this.layer=layer;
-    this.more=$("#moreLabels");
-    this.popup=$("#labelList");
-    this.more.onclick=()=>{
-      const rows=this.missed.map(({shop})=>{
-        const row=text("button",shop.name);
-        row.append(icon("right"));
-        row.onclick=()=>{this.popup.close();openCard(shop)};
-        return row;
-      });
-      this.popup.querySelector("div").replaceChildren(...rows);
-      this.popup.showModal();
-      this.popup.scrollTop=0;
-    };
-    this.popup.querySelector("button").onclick=()=>this.popup.close();
-    this.popup.onclick=e=>{if(e.target===this.popup)this.popup.close()};
     this.watch=new ResizeObserver(()=>this.paint());
   }
   reset(shops){
     this.watch.disconnect();
     this.watch.observe($("#originTools"));
     this.watch.observe($("#toast"));
-    this.watch.observe($("#nearbyCard"));
     this.watch.observe(this.layer);
     const counts=new Map();
     const names=shops.map(shop=>{
@@ -132,18 +116,16 @@ class MapLabels {
       const name=names[index],node=marker(shop,counts.get(name)>1?shop.name:name);
       const label=node.querySelector("b");
       this.watch.observe(label);
-      return {shop,node,label,id:shop.id,active:node.classList.contains("active"),
+      return {shop,node,label,id:shop.id,priority:suggestedIds.has(shop.id),active:node.classList.contains("active"),
         pin:node.querySelector("i"),point:MapPlane.at(shop,0)};
     });
     this.layer.replaceChildren(...this.items.map(item=>item.node));
-    this.more.hidden=true;
   }
   destroy(){
     this.watch.disconnect();
-    this.more.hidden=true;
-    this.more.onclick=null;
   }
-  position(project) {
+  position(project,zoom) {
+    this.zoom=zoom;
     const {clientWidth:w,clientHeight:h}=this.layer;
     if(!w||!h)return;
     this.layer.classList.toggle("compact",h<365);
@@ -174,7 +156,7 @@ class MapLabels {
     // AMap branding and attribution along the lower edge.
     const obstacles=[{left:0,top:h-22,right:w,bottom:h},{left:0,top:h-35,right:156,bottom:h}];
     if(layer.closest("#embedded"))obstacles.push({left:0,top:0,right:144,bottom:50});
-    for(const el of document.querySelectorAll("#scene .controls,#originTools,.layers,.me,.shop-range span,#toast,#nearbyCard")){
+    for(const el of document.querySelectorAll("#scene .controls,#originTools,.layers,.me,.shop-range span,#toast")){
       if(el.offsetWidth)obstacles.push(rect(el));
     }
     const pins=new Set();
@@ -183,24 +165,18 @@ class MapLabels {
       const b=rect(item.pin),key=[b.left,b.top,b.right,b.bottom].join(",");
       if(!pins.has(key)){pins.add(key);obstacles.push(b)}
     }
-    const maxNames=w<460?Math.max(4,Math.min(14,Math.floor(w*h/7500))):visible.length;
+    // Prioritise personal favourites at city scale. In close views labels
+    // are limited only by collisions, never by the number of stored shops.
+    const overview=this.zoom<=12;
+    const searching=!!$("#query").value.trim();
+    const maxNames=this.zoom>=15?visible.length:Math.max(4,Math.floor(w*h/(overview?19300:11600)));
     const ranked=visible.slice().sort((a,b)=>b.active-a.active||
+      Number(suggestedIds.has(b.id))-Number(suggestedIds.has(a.id))||
+      (overview&&!searching&&!position?(b.shop.rating||0)-(a.shop.rating||0):0)||
       (position?meters(position,a.shop)-meters(position,b.shop):Math.hypot(a.x-w/2,a.y-h/2)-Math.hypot(b.x-w/2,b.y-h/2)));
     const primary=ranked.slice(0,maxNames),extra=ranked.slice(maxNames);
     extra.forEach(item=>item.box=null);
-    this.missed=[...placeLabels(primary,w,h,obstacles,gap),...extra];
-    // The list also works at identical coordinates, where zooming cannot
-    // separate shops. Reserve its button only when necessary.
-    if(this.missed.length){
-      if(!$("#nearbyCard").hidden&&w<460)obstacles.push({left:0,top:h-95,right:100,bottom:h-44});
-      else obstacles.push({left:w-100,top:0,right:w,bottom:50});
-      this.missed=[...placeLabels(primary,w,h,obstacles,gap),...extra];
-    }
-    this.more.hidden=!this.missed.length;
-    if(this.missed.length){
-      const caption="另 "+this.missed.length+" 家";
-      if(this.more.textContent!==caption)this.more.textContent=caption;
-    }
+    placeLabels(primary,w,h,obstacles,gap);
     for(const {node,label,box,x,y} of visible){
       node.classList.toggle("folded",!box);
       if(!box)continue;

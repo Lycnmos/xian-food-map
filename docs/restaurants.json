@@ -9,6 +9,7 @@
     "dishes": ["猪杂粥（粥里加油条）", "虾饼", "干蒸沙葱牛肉"],
     "rating": 5,
     "dianping_url": "https://m.dianping.com/shopinfo/G1y7IvAMFdWjgdec",
+    "order_note": "猪杂粥里加油条。",
     "updated_at": "2026-12-19"
   },
   {
@@ -35,6 +36,7 @@
     "rating": 5,
     "tags": ["西安特色美食"],
     "dianping_url": "https://www.dianping.com/shop/G6cDbs2Nh0prCjmA",
+    "order_note": "肉夹馍要肥瘦的。米皮的辣子油好吃。",
     "updated_at": "2026-12-20"
   },
   {
@@ -86,6 +88,7 @@
     "rating": 5,
     "tags": ["西安特色美食"],
     "dianping_url": "https://www.dianping.com/shop/G2HiTZbnwWu4Tieo",
+    "order_note": "建议加点肥油，一定要在店里吃。",
     "updated_at": "2026-12-20"
   },
   {
@@ -213,6 +216,7 @@
     "dishes": ["滑蛋牛肉＋叉烧（口味偏甜，可以带小孩吃）"],
     "rating": 4,
     "dianping_url": "https://www.dianping.com/shop/H7DO607FSsm47pTv",
+    "order_note": "滑蛋牛肉配叉烧，口味偏甜，可以带小孩吃。",
     "updated_at": "2026-12-26"
   },
   {
@@ -238,6 +242,7 @@
     "rating": 4,
     "tags": ["只推荐这家店"],
     "dianping_url": null,
+    "order_note": "只推荐凤城二路这家店。",
     "updated_at": "2026-12-26"
   },
   {
